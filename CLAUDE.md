@@ -145,6 +145,9 @@ compile_translations` ; sinon le test des traductions échoue.
     avancer → glissement vers la gauche, revenir → vers la droite, entre onglets (et onglets de
     l'espace entreprise, `addTransitionType("nav-tab")`) → fondu ; **sens inversés en arabe** ;
     220 ms, ease-out ; TopBar et BottomNav ne s'animent jamais (`sn-topbar`, `sn-bottomnav`) ;
+    en arabe, `<html dir="rtl">` reste posé mais `<html>` et `<body>` sont calculés de gauche à droite
+    (leurs enfants repassent de droite à gauche) : sinon Chrome et Safari décalent tout le calque de la
+    transition d'une largeur d'écran et rien n'est visible (`globals.css`, à ne pas retirer) ;
     aucune animation avec « réduire les animations ». Toujours `Link` de
     `components/NavLink.tsx` (le sens est calculé) ; `useNav().push` seulement après une action
     (paiement, formulaire). Nouvel écran client : l'ajouter à `lib/screens.ts`. Un écran qui

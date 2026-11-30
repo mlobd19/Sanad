@@ -463,6 +463,12 @@ table.mini .sub, .doc-row .sub { display: block; color: var(--muted); font-size:
    220 ms, ease-out. Barre du haut et barre du bas : nom à part, jamais animées. */
 :root { --nav-duration: 220ms; --nav-shift: 56px; }
 ::view-transition { pointer-events: none; } /* l'écran reste utilisable pendant l'animation */
+/* Arabe : si <html> ou <body> est calculé de droite à gauche, Chrome et Safari décalent tout le calque de la
+   transition d'une largeur d'écran (rien n'est visible pendant l'animation). <html dir="rtl"> reste posé
+   (sélecteurs [dir="rtl"], lecteurs d'écran), mais <html> et <body> sont calculés de gauche à droite et leurs
+   enfants (l'app, les fenêtres ouvertes dans <body>) repassent de droite à gauche : affichage identique. */
+html[dir="rtl"], html[dir="rtl"] body { direction: ltr; }
+html[dir="rtl"] body > * { direction: rtl; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(sn-topbar), ::view-transition-group(sn-bottomnav) { animation: none; z-index: 100; }
 ::view-transition-old(sn-topbar), ::view-transition-old(sn-bottomnav) { display: none; }

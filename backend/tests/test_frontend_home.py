@@ -48,3 +48,12 @@ def test_home_skeleton_has_the_carousel_shape():
     skeletons = source("components", "Skeletons.tsx")
     home = skeletons[skeletons.index("export function HomeContractsSkeleton"):]
     assert home.count('className="carousel-item"') == 2 and 'gap: "var(--section-gap)"' in home
+
+
+def test_view_transitions_stay_visible_in_arabic():
+    """En arabe, <html> et <body> calculés de gauche à droite (enfants de droite à gauche) : sinon le calque de la
+    transition est décalé d'une largeur d'écran et l'animation n'est pas visible."""
+    css = source("app", "globals.css")
+    assert 'html[dir="rtl"], html[dir="rtl"] body { direction: ltr; }' in css
+    assert 'html[dir="rtl"] body > * { direction: rtl; }' in css
+    assert 'html[dir="rtl"]::view-transition-old(.nav-forward) { --nav-to: var(--nav-shift); }' in css
