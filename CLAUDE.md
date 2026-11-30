@@ -119,11 +119,15 @@ compile_translations` ; sinon le test des traductions échoue.
     votre code » puis « Confirmez votre code » ; compte qui a déjà un code, nouvel appareil « Entrez
     votre code », et « Code oublié ? » y mène au choix d'un nouveau code ; ensuite « Entrez votre
     code » (titre centré, sans salutation), « Code oublié ? » → `/connexion?oubli=1` → SMS → nouveau code),
-    `/profil/code` (« Changer mon code »). Pavé `components/SecurePinPad.tsx` : grille 3 × 4, les
-    10 chiffres mélangés à chaque affichage (`lib/pin.ts` : `crypto.getRandomValues`, Fisher-Yates ;
-    nouvelle `key` du pavé = nouveau mélange), « Effacer » et case vide fixes, chiffres 0-9 en arabe
-    aussi, **jamais d'`<input>`** ni de stockage du code, 4 points, validation au 4e chiffre, aucune
-    surbrillance de touche (vibration brève seulement), touches ≥ 56 px. `api()` : 403
+    `/profil/code` (« Changer mon code »). Pavé `components/SecurePinPad.tsx` : **disposition fixe**
+    d'un clavier de téléphone (1 2 3 / 4 5 6 / 7 8 9 / vide 0 Effacer), identique en français et en
+    arabe (chiffres 0-9), plus aucun mélange ; nouvelle `key` du pavé = saisie vidée. **Touches
+    illuminées** à l'appui (classe `.is-lit` : fond `--green`, chiffre `--on-green`, `scale(0.96)` ;
+    « Effacer » : fond `--line`), retour à l'état normal en fondu de 150 ms ; au doigt, à la souris et
+    au clavier physique (0-9, Retour arrière, Entrée / Espace sur la touche) ; `:focus-visible`
+    visible ; vibration brève (`navigator.vibrate(10)`) ; « réduire les animations » : couleur sans
+    fondu ni réduction. **Jamais d'`<input>`** ni de stockage du code, 4 points, validation au 4e
+    chiffre, touches ≥ 56 px. `api()` : 403
     `pin_required` / `pin_setup` → écran du code (`pinUrl`, retour à l'écran demandé) ; 401
     `pin_blocked` → `/connexion?raison=pin_blocked`.
   - Illustration du véhicule : `VehicleIllustration.tsx` (7 silhouettes originales,

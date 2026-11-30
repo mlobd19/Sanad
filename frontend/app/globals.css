@@ -519,26 +519,30 @@ html[dir="rtl"]::view-transition-new(.nav-back) { --nav-from: var(--nav-shift); 
 .pin-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink-2); }
 .pin-dots span.on { background: var(--ink); border-color: var(--ink); }
 .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: auto; }
-/* Aucune surbrillance de la touche touchée (une capture d'écran ne révèle pas le chiffre) : ni couleur au
-   toucher, ni effet :active, ni transition ; seul le contour du clavier physique (:focus-visible) reste. */
+/* Touche appuyée illuminée (doigt, souris, clavier physique : classe .is-lit posée par SecurePinPad) :
+   fond --green, chiffre --on-green, légère réduction ; allumée sans délai, éteinte en fondu de 150 ms. */
 .pinpad button {
   min-height: 60px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
   font: 700 26px/1 var(--display); cursor: pointer; touch-action: manipulation; user-select: none;
-  -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; transition: none;
+  -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 150ms ease-out;
 }
-.pinpad button:active, .pinpad button:hover { background: var(--bg); color: var(--ink); }
+.pinpad button.is-lit { background: var(--green); border-color: var(--green); color: var(--on-green); transform: scale(0.96); transition: none; }
 .pinpad button:focus { outline: none; }
 .pinpad button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .pinpad button:disabled { cursor: default; color: var(--ink); opacity: 1; }
 .pinpad .pin-erase { font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; background: transparent; border-color: transparent; }
-.pinpad .pin-erase:active, .pinpad .pin-erase:hover { background: transparent; }
+.pinpad .pin-erase.is-lit { background: var(--line); border-color: var(--line); color: var(--ink); }
 .pinpad .pin-erase:disabled { color: var(--muted); }
+/* « Réduire les animations » : la couleur change, sans fondu ni réduction de taille. */
+@media (prefers-reduced-motion: reduce) {
+  .pinpad button, .pinpad button.is-lit { transition: none; transform: none; }
+}
 .pin-forgot { align-self: center; min-height: 44px; margin-top: 14px; }
 /* « Changer mon code » : écran sans barre du bas, le pavé descend jusqu'au bas de l'écran. */
 .pin-change { padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); }
 /* Écran sur le fond de page : touches sur fond de carte pour rester visibles. */
-.pin-change .pinpad button:not(.pin-erase), .pin-change .pinpad button:not(.pin-erase):active,
-.pin-change .pinpad button:not(.pin-erase):hover { background: var(--card); }
+.pin-change .pinpad button:not(.pin-erase):not(.is-lit) { background: var(--card); }
 /* Petit téléphone (hauteur ≤ 760 px) : en-tête et touches plus compacts, tout tient sans défiler. */
 @media (max-height: 760px) {
   .pin-head { padding: 12px 24px 14px; gap: 4px; }

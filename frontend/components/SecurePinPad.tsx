@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import { useI18n } from "@/lib/i18n";
-import { PIN_LENGTH, shuffledDigits } from "@/lib/pin";
+import { PIN_LENGTH } from "@/lib/pin";
 import { ErrorLine } from "./Shell";
 
 type Props = {
@@ -13,29 +13,27 @@ type Props = {
   error?: string;
   busy?: boolean;
   /** Appelée au 4e chiffre (validation automatique). Pour une nouvelle étape, l'appelant change la `key`
-   *  du pavé : saisie vidée et chiffres de nouveau mélangés. */
+   *  du pavé : saisie vidée. */
   onComplete: (pin: string) => void;
   footer?: ReactNode;
 };
 
+/** Disposition fixe d'un clavier de téléphone, identique en français et en arabe. */
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "empty", "0", "erase"] as const;
+type PadKey = (typeof KEYS)[number];
+
 /**
- * Pavé numérique virtuel du code PIN : grille 3 × 4, les 10 chiffres placés au hasard à chaque affichage
- * (« Effacer » et la case vide gardent leur place). Jamais de champ de saisie ni de clavier du téléphone :
- * aucune suggestion, aucune mémorisation. Quatre points pour la saisie, aucun chiffre affiché, et aucune
- * surbrillance de la touche touchée (une capture d'écran ne révèle rien), seulement un bref retour tactile.
+ * Pavé numérique du code PIN : grille 3 × 4 à disposition fixe (1 2 3 / 4 5 6 / 7 8 9 / vide 0 Effacer).
+ * Jamais de champ de saisie ni de clavier du téléphone : aucune suggestion, aucune mémorisation. Quatre
+ * points pour la saisie, aucun chiffre affiché. La touche appuyée s'illumine (doigt, souris ou clavier
+ * physique : 0-9, Retour arrière), avec un bref retour tactile quand le téléphone le permet.
  */
 export function SecurePinPad({ title, hint, error, busy = false, onComplete, footer }: Props) {
   const { t } = useI18n();
-  // Mélange après le premier rendu : le rendu serveur ne connaît pas l'ordre (pas d'écart d'hydratation).
-  const [digits, setDigits] = useState<string[] | null>(null);
   const [count, setCount] = useState(0);
+  const [lit, setLit] = useState<PadKey | null>(null); // touche illuminée (appuyée)
   const entered = useRef(""); // le code en cours, en mémoire seulement
   const titleId = useId();
-
-  useEffect(() => {
-    setDigits(shuffledDigits());
-    return () => { entered.current = ""; };
-  }, []);
 
   function press(digit: string) {
     if (busy || entered.current.length >= PIN_LENGTH) return;
@@ -52,10 +50,58 @@ export function SecurePinPad({ title, hint, error, busy = false, onComplete, foo
     setCount(entered.current.length);
   }
 
-  // Cases 1 à 9, case vide, case 10, « Effacer » : 10 chiffres mélangés, les deux autres cases fixes.
-  const cells: (string | "empty" | "erase")[] = digits
-    ? [...digits.slice(0, 9), "empty", digits[9], "erase"]
-    : [...Array<string>(9).fill(""), "empty", "", "erase"];
+  // Les fonctions changent à chaque rendu : le clavier physique les lit par une référence à jour.
+  const actions = useRef({ press, erase });
+  useEffect(() => {
+    actions.current = { press, erase };
+  });
+
+  // Clavier physique : chiffres et Retour arrière, avec la même touche illuminée qu'au doigt.
+  useEffect(() => {
+    function keyOf(e: KeyboardEvent): PadKey | null {
+      if (e.ctrlKey || e.metaKey || e.altKey) return null;
+      if (/^[0-9]$/.test(e.key)) return e.key as PadKey;
+      return e.key === "Backspace" ? "erase" : null;
+    }
+    function down(e: KeyboardEvent) {
+      const key = keyOf(e);
+      if (!key) return;
+      e.preventDefault();
+      setLit(key);
+      if (e.repeat) return;
+      if (key === "erase") actions.current.erase();
+      else actions.current.press(key);
+    }
+    function up(e: KeyboardEvent) {
+      if (keyOf(e)) setLit(null);
+    }
+    const typed = entered;
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      typed.current = "";
+    };
+  }, []);
+
+  /** Illumination au doigt et à la souris : allumée à l'appui, éteinte au relâchement (fondu en CSS). */
+  function lightProps(key: PadKey) {
+    const off = () => setLit((current) => (current === key ? null : current));
+    // Touche inactive (envoi en cours, rien à effacer) : rien ne s'allume.
+    const on = () => { if (!busy && !(key === "erase" && count === 0)) setLit(key); };
+    const activation = (e: ReactKeyboardEvent) => e.key === "Enter" || e.key === " ";
+    return {
+      className: [key === "erase" ? "pin-erase" : "", lit === key ? "is-lit" : ""].filter(Boolean).join(" ") || undefined,
+      onPointerDown: on,
+      onPointerUp: off,
+      onPointerLeave: off,
+      onPointerCancel: off,
+      // Entrée ou Espace sur la touche qui a le focus : même effet.
+      onKeyDown: (e: ReactKeyboardEvent) => { if (activation(e)) on(); },
+      onKeyUp: (e: ReactKeyboardEvent) => { if (activation(e)) off(); },
+    };
+  }
 
   return (
     <div className="pin-step">
@@ -72,18 +118,18 @@ export function SecurePinPad({ title, hint, error, busy = false, onComplete, foo
         <ErrorLine message={error} style={{ textAlign: "center" }} />
       </div>
       <div className="pinpad" role="group" aria-labelledby={titleId} dir="ltr" aria-busy={busy}>
-        {cells.map((cell, i) =>
-          cell === "empty" ? (
+        {KEYS.map((key) =>
+          key === "empty" ? (
             <span key="empty" aria-hidden="true" />
-          ) : cell === "erase" ? (
-            <button key="erase" type="button" className="pin-erase" onClick={erase} disabled={busy || count === 0}
-              aria-label={t("pinEraseLabel")}>
+          ) : key === "erase" ? (
+            <button key="erase" type="button" onClick={erase} disabled={busy || count === 0}
+              aria-label={t("pinEraseLabel")} {...lightProps("erase")}>
               {t("pinErase")}
             </button>
           ) : (
-            <button key={`k${i}`} type="button" onClick={() => press(cell)} disabled={busy || !cell}
-              aria-label={cell || undefined}>
-              {cell}
+            <button key={key} type="button" onClick={() => press(key)} disabled={busy} aria-label={key}
+              {...lightProps(key)}>
+              {key}
             </button>
           ),
         )}

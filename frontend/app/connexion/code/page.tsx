@@ -38,7 +38,7 @@ function Pin() {
   const [status, setStatus] = useState<PinStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [round, setRound] = useState(0); // nouvelle `key` du pavé : saisie vidée, chiffres de nouveau mélangés
+  const [round, setRound] = useState(0); // nouvelle `key` du pavé : saisie vidée
   const first = useRef(""); // code choisi, en attente de confirmation (mémoire seulement)
   // Nouveau code à la place de celui du compte (« Code oublié ? » juste après le SMS).
   const [reset, setReset] = useState(false);

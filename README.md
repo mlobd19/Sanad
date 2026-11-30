@@ -89,7 +89,7 @@ superutilisateur : il a les droits métier du groupe « Équipe Sanad ».
 ### Scénarios de connexion d'un particulier (code PIN)
 
 1. **Première connexion, compte sans code** : numéro, code SMS (console du backend), puis
-   « Choisissez votre code » et « Confirmez votre code » sur le pavé aux touches mélangées
+   « Choisissez votre code » et « Confirmez votre code » sur le pavé numérique
    (refusés : `0000`, `1234`, `4321`, `1212`, `2020`, une année de 1940 à aujourd'hui, les 4
    derniers chiffres du numéro ; ex. accepté : `2580`).
 2. **Nouvel appareil, compte qui a déjà un code** : numéro, code SMS, puis « Entrez votre code »

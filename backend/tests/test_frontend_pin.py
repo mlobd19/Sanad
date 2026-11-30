@@ -24,33 +24,46 @@ def test_pad_never_uses_an_input_or_the_phone_keyboard():
         assert "console." not in code  # jamais dans les journaux
 
 
-def test_digits_are_shuffled_with_crypto_and_fisher_yates():
+def test_pad_has_a_fixed_phone_layout():
+    pad = source(*PAD)
+    # 1 2 3 / 4 5 6 / 7 8 9 / (vide) 0 Effacer, identique en français et en arabe (grille en dir="ltr").
+    assert 'const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "empty", "0", "erase"] as const;' in pad
+    assert 'className="pinpad" role="group"' in pad and 'dir="ltr"' in pad
     lib = source("lib", "pin.ts")
-    assert "crypto.getRandomValues" in lib and "Math.random" not in lib
-    assert "for (let i = digits.length - 1; i > 0; i--)" in lib and "randomBelow(i + 1)" in lib
-    pad = source(*PAD)
-    assert "setDigits(shuffledDigits())" in pad  # à chaque affichage (montage du pavé)
-    # « Effacer » et la case vide gardent leur place, les 10 chiffres prennent les autres cases.
-    assert '[...digits.slice(0, 9), "empty", digits[9], "erase"]' in pad
+    for gone in ("getRandomValues", "shuffledDigits", "randomBelow", "Math.random"):
+        assert gone not in lib and gone not in pad
+    assert "Clavier sécurisé" not in source("lib", "i18n.tsx")
     for screen in SCREENS:
-        assert "key={round}" in source(*screen)  # nouvelle étape ou erreur : saisie vidée, chiffres remélangés
+        assert "key={round}" in source(*screen)  # nouvelle étape ou erreur : saisie vidée
 
 
-def test_pad_is_accessible_and_reveals_nothing():
+def test_pressed_keys_light_up():
     pad = source(*PAD)
-    assert '<button key={`k${i}`} type="button"' in pad and "aria-label={cell || undefined}" in pad
+    assert '<button key={key} type="button" onClick={() => press(key)} disabled={busy} aria-label={key}' in pad
     assert 'aria-label={t("pinEraseLabel")}' in pad and 'role="group"' in pad
     assert 'className="pin-dots" aria-hidden="true"' in pad and 'aria-live="polite"' in pad
     assert "if (entered.current.length === PIN_LENGTH) onComplete(entered.current)" in pad  # 4e chiffre
     assert "navigator.vibrate?.(10)" in pad  # bref retour tactile
+    # Doigt, souris (pointerdown / relâchement) et clavier physique (0-9, Retour arrière, Entrée, Espace).
+    for hook in ("onPointerDown: on", "onPointerUp: off", "onPointerLeave: off", "onPointerCancel: off"):
+        assert hook in pad
+    assert 'window.addEventListener("keydown", down)' in pad and 'window.addEventListener("keyup", up)' in pad
+    assert 'if (/^[0-9]$/.test(e.key)) return e.key as PadKey;' in pad and 'e.key === "Backspace" ? "erase"' in pad
     css = source("app", "globals.css")
     rule = css.split(".pinpad button {", 1)[1].split("}", 1)[0]
-    assert "-webkit-tap-highlight-color: transparent" in rule and "transition: none" in rule
+    assert "-webkit-tap-highlight-color: transparent" in rule
+    assert "transform 150ms ease-out" in rule and "background-color 150ms ease-out" in rule  # fondu au relâchement
     assert int(re.search(r"min-height: (\d+)px", rule).group(1)) >= 56
-    assert ".pinpad button:active, .pinpad button:hover { background: var(--bg); color: var(--ink); }" in css
+    assert (".pinpad button.is-lit { background: var(--green); border-color: var(--green); color: var(--on-green); "
+            "transform: scale(0.96); transition: none; }") in css
+    assert ".pinpad .pin-erase.is-lit { background: var(--line);" in css
+    assert ".pinpad button:focus-visible { outline: 3px solid var(--green);" in css
+    reduced = css.split("/* « Réduire les animations » : la couleur change", 1)[1].split("\n}", 1)[0]
+    assert ".pinpad button, .pinpad button.is-lit { transition: none; transform: none; }" in reduced
     small = css.split("@media (max-height: 760px) {\n  .pin-head", 1)[1].split("\n}", 1)[0]
     assert int(re.search(r"\.pinpad button \{ min-height: (\d+)px", small).group(1)) >= 56
-    assert not re.search(r"#[0-9a-fA-F]{3,6}", css.split("/* --- Code PIN", 1)[1].replace("color: #fff", ""))
+    section = css.split("/* --- Code PIN", 1)[1].replace("color: #fff", "")
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b", section)  # couleurs par les variables seulement
 
 
 def test_pin_texts_exist_in_french_and_arabic():
