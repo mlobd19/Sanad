@@ -18,11 +18,12 @@ import { useI18n, type Key } from "@/lib/i18n";
 import { useHasToken, useSpace } from "@/lib/spaces";
 import { prefetch, useLoad } from "@/lib/useLoad";
 
+// Produits ouverts d'abord, côte à côte (Auto, Voyage), puis ceux à venir (Habitation, Santé, « Bientôt »).
 const SERVICES: { key: Key; icon: string; href?: string }[] = [
   { key: "auto", icon: "car", href: "/vehicule" },
-  { key: "health", icon: "heart" },
-  { key: "home", icon: "home" },
   { key: "travel", icon: "plane", href: "/voyage" },
+  { key: "home", icon: "home" },
+  { key: "health", icon: "heart" },
 ];
 
 /** Contrats qui demandent une action d'abord (en validation, brouillon à payer, expire dans 30 jours
@@ -307,7 +308,6 @@ function CustomerHome() {
                     <Link key={s.key} href={s.href} className="tile on">
                       <Icon name={s.icon} size={26} strokeWidth={2} />
                       <strong>{t(s.key)}</strong>
-                      <span className="state">{t("available")}</span>
                     </Link>
                   ) : (
                     <div key={s.key} className="tile" aria-disabled="true">

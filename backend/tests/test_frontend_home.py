@@ -57,3 +57,12 @@ def test_view_transitions_stay_visible_in_arabic():
     assert 'html[dir="rtl"], html[dir="rtl"] body { direction: ltr; }' in css
     assert 'html[dir="rtl"] body > * { direction: rtl; }' in css
     assert 'html[dir="rtl"]::view-transition-old(.nav-forward) { --nav-to: var(--nav-shift); }' in css
+
+
+def test_open_products_first_without_available_label():
+    """Auto et Voyage côte à côte (sans « Disponible »), puis Habitation et Santé (« Bientôt »)."""
+    home = source("app", "(client)", "page.tsx")
+    keys = re.findall(r'\{ key: "(\w+)", icon:', home.split("const SERVICES", 1)[1].split("];", 1)[0])
+    assert keys == ["auto", "travel", "home", "health"]
+    assert 't("available")' not in home and 't("soon")' in home
+    assert "  available: " not in source("lib", "i18n.tsx")
