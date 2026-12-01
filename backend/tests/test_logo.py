@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from django.test import Client
 
 from apps.attestations.logo import ARCH, ELAN, _area, elan_outline, symbol_svg
@@ -53,7 +54,7 @@ def test_backoffice_login_shows_the_new_logo():
 
 def test_app_icons_and_manifest():
     manifest = json.loads((FRONTEND / "public/manifest.webmanifest").read_text())
-    icons = {(i["src"], i["purpose"]) for i in manifest["icons"]}
+    icons = {(i["src"].split("?")[0], i["purpose"]) for i in manifest["icons"]}
     assert {("/icon-192.png", "any"), ("/icon-512.png", "any"), ("/icon-maskable-512.png", "maskable")} <= icons
     for src, _ in icons:
         assert (FRONTEND / "public" / src.lstrip("/")).exists(), src
@@ -76,3 +77,52 @@ def test_stacked_logo_shows_only_the_name_of_the_chosen_language():
     stacked = logo[logo.index("export function StackedLogo"):]
     assert "useI18n()" in stacked and "{ar ? BRAND_AR : BRAND}" in stacked
     assert stacked.count("<span") == 2  # le cadre et un seul nom
+
+
+# --- Icône d'onglet versionnée (les navigateurs gardent l'ancienne en cache) ------------------------------
+
+ICON_PARTIAL = ROOT / "backend/apps/backoffice/templates/sanad/icons.html"
+
+
+def icon_version() -> str:
+    layout = (FRONTEND / "app" / "layout.tsx").read_text(encoding="utf-8")
+    return re.search(r'const ICON_VERSION = "(\w+)";', layout).group(1)
+
+
+def test_icon_addresses_carry_the_logo_version_everywhere():
+    version = icon_version()
+    layout = (FRONTEND / "app" / "layout.tsx").read_text(encoding="utf-8")
+    assert "À changer à chaque nouveau logo" in layout
+    for path in ("/manifest.webmanifest", "/favicon.ico", "/icon.svg", "/favicon-32.png", "/apple-touch-icon.png"):
+        assert f'v("{path}")' in layout, path
+    manifest = json.loads((FRONTEND / "public/manifest.webmanifest").read_text())
+    assert all(i["src"].endswith(f"?v={version}") for i in manifest["icons"])
+    partial = ICON_PARTIAL.read_text(encoding="utf-8")
+    links = re.findall(r'href="(/[^"]+)"', partial)
+    assert sorted(links) == sorted(f"{p}?v={version}" for p in (
+        "/favicon.ico", "/icon.svg", "/favicon-32.png", "/apple-touch-icon.png", "/manifest.webmanifest"))
+    for link in links:
+        assert (FRONTEND / "public" / link.split("?")[0].lstrip("/")).exists(), link
+
+
+def test_django_pages_declare_the_icons():
+    for template in ("apps/backoffice/templates/admin/base_site.html", "apps/attestations/templates/attestations/verify.html"):
+        assert '{% include "sanad/icons.html" %}' in (ROOT / "backend" / template).read_text(encoding="utf-8"), template
+
+
+@pytest.mark.django_db
+def test_rendered_backoffice_and_public_check_pages_link_the_icons(client):
+    version = icon_version()
+    assert f'href="/icon.svg?v={version}"' in client.get("/admin/login/").content.decode()
+    page = client.get("/v/jeton-inconnu").content.decode()
+    assert f'href="/favicon.ico?v={version}"' in page and f'href="/apple-touch-icon.png?v={version}"' in page
+
+
+def test_favicon_ico_is_the_new_logo_at_32_px():
+    from PIL import Image
+
+    ico = Image.open(FRONTEND / "public" / "favicon.ico")
+    assert ico.format == "ICO" and (32, 32) in ico.info["sizes"]
+    big = ico.ico.getimage((32, 32)).convert("RGBA")
+    png = Image.open(FRONTEND / "public" / "favicon-32.png").convert("RGBA")
+    assert big.tobytes() == png.tobytes()  # même image que favicon-32.png (nouveau logo)

@@ -324,7 +324,11 @@ compile_translations` ; sinon le test des traductions échoue.
 
 Maquettes de référence (V2, contraste renforcé) : toile « Sanad – Maquettes »
 dans Claude. Logo : piste A « L'arche et l'élan » (page « Logo · nouvelles pistes ») ;
-icône de l'app `public/icon.svg` (+ PNG 192 / 512, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png`). Palette dans `globals.css` (`--green #08603F`,
+icône de l'app `public/icon.svg` (+ PNG 192 / 512, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png`,
+`favicon.ico` 16 + 32 px). **Adresses versionnées** (`?v=2`, les navigateurs gardent l'ancienne icône en
+cache) : à changer **à chaque nouveau logo** dans `app/layout.tsx` (`ICON_VERSION`), `public/manifest.webmanifest`
+et `backend/apps/backoffice/templates/sanad/icons.html` (fragment inclus par le back-office et la
+vérification publique `/v/`) ; un test vérifie qu'ils concordent. Palette dans `globals.css` (`--green #08603F`,
 `--green-deep #062F22`, `--sand #F0A43A`, `--ink #0B1A14`). Contraste élevé,
 cibles tactiles ≥ 44 px, vrais `<button>` / `<a>`, libellés accessibles.
 

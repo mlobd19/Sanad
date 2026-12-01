@@ -7,13 +7,25 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
+/**
+ * Version du logo dans l'adresse des icônes : les navigateurs gardent longtemps l'icône d'onglet en cache.
+ * À changer à chaque nouveau logo, en même temps que « ?v= » dans public/manifest.webmanifest (adresses des
+ * icônes) et dans backend/apps/backoffice/templates/sanad/icons.html (back-office et vérification publique).
+ */
+const ICON_VERSION = "2";
+const v = (path: string) => `${path}?v=${ICON_VERSION}`;
+
 export const metadata: Metadata = {
   title: "Sanad",
   description: "Toutes vos assurances, un seul espace.",
-  manifest: "/manifest.webmanifest",
+  manifest: v("/manifest.webmanifest"),
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon-32.png", sizes: "32x32", type: "image/png" }],
-    apple: "/apple-touch-icon.png", // iOS ne lit pas le SVG : PNG 180 px
+    icon: [
+      { url: v("/favicon.ico"), sizes: "32x32" }, // demandé d'office par certains navigateurs
+      { url: v("/icon.svg"), type: "image/svg+xml" },
+      { url: v("/favicon-32.png"), sizes: "32x32", type: "image/png" },
+    ],
+    apple: v("/apple-touch-icon.png"), // iOS ne lit pas le SVG : PNG 180 px
   },
   appleWebApp: { capable: true, title: "Sanad", statusBarStyle: "default" },
 };

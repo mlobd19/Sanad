@@ -1,0 +1,11 @@
+{% comment %}
+Icônes de l'onglet des pages servies par Django (back-office /admin, vérification publique /v/), servies
+par Next.js (frontend/public/) à la même adresse. « ?v=2 » : version du logo, à changer à chaque nouveau
+logo, en même temps que ICON_VERSION dans frontend/app/layout.tsx et les adresses de
+frontend/public/manifest.webmanifest (sinon les navigateurs gardent l'ancienne icône en cache).
+{% endcomment %}
+<link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+<link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="manifest" href="/manifest.webmanifest?v=2">
