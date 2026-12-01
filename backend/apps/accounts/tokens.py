@@ -1,6 +1,7 @@
 """Connexions à l'app : un jeton par appareil, à durée de vie limitée, révocable.
 
-- Particulier : 30 jours ; compte professionnel (agent assureur, membre d'entreprise) : 8 h.
+- Particulier : 30 jours, qui repartent à chaque bon code PIN (accounts/pin.py) ; compte professionnel
+  (agent assureur, membre d'entreprise) : 8 h.
 - Seule l'empreinte SHA-256 est enregistrée (models.AuthToken) ; le jeton n'est montré qu'une fois.
 - Jeton expiré ou révoqué → 401 : l'app renvoie vers /connexion (lib/spaces.ts).
 - En-tête inchangé pour l'app : « Authorization: Token <jeton> ».

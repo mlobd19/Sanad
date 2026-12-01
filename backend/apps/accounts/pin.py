@@ -95,10 +95,15 @@ def touch(token: AuthToken) -> None:
 
 
 def _open(token: AuthToken) -> None:
+    """Bon code PIN (déverrouillage, choix après le SMS, changement) : session ouverte, et la connexion de
+    l'appareil repart pour AUTH_TOKEN_TTL_CUSTOMER_DAYS jours. Un client actif ne repasse donc jamais par le
+    SMS ; un appareil inutilisé pendant ce délai est déconnecté."""
+    now = timezone.now()
     token.pin_setup_until = None
-    token.pin_open_at = timezone.now()
+    token.pin_open_at = now
     token.pin_failures = 0
-    token.save(update_fields=["pin_setup_until", "pin_open_at", "pin_failures"])
+    token.expires_at = now + timedelta(days=settings.AUTH_TOKEN_TTL_CUSTOMER_DAYS)
+    token.save(update_fields=["pin_setup_until", "pin_open_at", "pin_failures", "expires_at"])
 
 
 def _store(token: AuthToken, pin: str, action: str) -> int:

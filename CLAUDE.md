@@ -216,7 +216,8 @@ compile_translations` ; sinon le test des traductions échoue.
   (`notifications/backends.redact`).
 - **Connexions à l'app** (`accounts/tokens.py`, modèle `AuthToken`) : un jeton
   par appareil, seule son empreinte SHA-256 est enregistrée ; 30 jours pour un
-  particulier, 8 h pour un compte pro (`AUTH_TOKEN_TTL_*`). Expiré ou révoqué →
+  particulier, **qui repartent à chaque bon code PIN** (un client actif ne refait jamais le SMS, un
+  appareil inutilisé 30 jours est déconnecté), 8 h pour un compte pro (`AUTH_TOKEN_TTL_*`). Expiré ou révoqué →
   401 (l'app renvoie vers `/connexion`). `POST /api/auth/logout` (appelé par
   `logout()` de `lib/spaces.ts`), `POST /api/auth/logout-others` (Profil).
   Tout nouveau mot de passe (`User.set_password` puis `save`) ferme toutes les

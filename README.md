@@ -95,7 +95,9 @@ superutilisateur : il a les droits métier du groupe « Équipe Sanad ».
 2. **Nouvel appareil, compte qui a déjà un code** : numéro, code SMS, puis « Entrez votre code »
    (le code du compte, 3 essais). L'appareil est connecté ; les autres restent connectés.
 3. **Ouvertures suivantes** (ou après 15 minutes sans activité, `PIN_SESSION_IDLE`) :
-   « Entrez votre code », sans SMS ; l'app revient ensuite à l'écran demandé.
+   « Entrez votre code », sans SMS ; l'app revient ensuite à l'écran demandé. Chaque bon code
+   prolonge la connexion de l'appareil de 30 jours : le SMS n'est redemandé qu'après 30 jours sans
+   utilisation (ou code oublié, 3 codes faux, déconnexion).
 4. **Code faux** : « Code incorrect, il vous reste 2 essais », puis 1 ; au 3e, la connexion de
    l'appareil est fermée et l'app revient au code SMS (journal « pin.blocked »).
 5. **Code oublié ?** : depuis l'écran du code, retour au code SMS, puis « Choisissez votre nouveau

@@ -307,3 +307,35 @@ def test_pin_endpoints_have_their_own_throttle():
         assert view.throttle_scope == "pin"
     assert "pin" in django_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
     assert pin.MAX_FAILURES == 3 and django_settings.PIN_SESSION_IDLE == 15
+
+
+# --- Connexion de l'appareil : 30 jours qui repartent à chaque bon code -------------------------------------
+
+def test_correct_pin_extends_the_device_connection_for_30_days(demo, settings):
+    settings.AUTH_TOKEN_TTL_CUSTOMER_DAYS = 30
+    key = login(APIClient(), PHONE)["token"]
+    # Connexion par SMS il y a 29 jours : il ne reste qu'un jour.
+    AuthToken.objects.filter(digest=digest(key)).update(expires_at=timezone.now() + timedelta(days=1))
+    lock(key)
+    client = device(key)
+    assert unlock(client, "1357").status_code == 400
+    assert token_of(key).expires_at - timezone.now() < timedelta(days=1, minutes=1)  # un code faux ne prolonge rien
+    assert unlock(client, TEST_PIN).status_code == 200
+    left = token_of(key).expires_at - timezone.now()
+    assert timedelta(days=29, hours=23) < left <= timedelta(days=30)
+
+
+def test_unused_device_still_expires_after_30_days(demo):
+    key = login(APIClient(), PHONE)["token"]
+    AuthToken.objects.filter(digest=digest(key)).update(expires_at=timezone.now() - timedelta(seconds=1))
+    lock(key)
+    assert unlock(device(key), TEST_PIN).status_code == 401  # retour au code SMS
+    assert not AuthToken.objects.filter(digest=digest(key)).exists()
+
+
+def test_new_pin_after_sms_and_pin_change_also_extend_the_connection(demo):
+    key = login(APIClient(), PHONE)["token"]
+    assert token_of(key).expires_at - timezone.now() > timedelta(days=29, hours=23)  # choix du code après le SMS
+    AuthToken.objects.filter(digest=digest(key)).update(expires_at=timezone.now() + timedelta(days=2))
+    assert device(key).post("/api/auth/pin/change", {"old": TEST_PIN, "new": "1357"}, format="json").status_code == 200
+    assert token_of(key).expires_at - timezone.now() > timedelta(days=29, hours=23)
