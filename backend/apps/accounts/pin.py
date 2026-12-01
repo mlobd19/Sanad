@@ -26,7 +26,7 @@ from .models import AuthToken, User
 
 PIN_LENGTH = 4
 MAX_FAILURES = 3
-SETUP_WINDOW = timedelta(minutes=10)  # après le code SMS, pour choisir et confirmer le code PIN
+SETUP_WINDOW = timedelta(minutes=30)  # après le code SMS : inscription (NNI) puis choix du code PIN
 ACTIVITY_PRECISION = timedelta(minutes=1)  # évite une écriture en base à chaque requête
 OLDEST_YEAR = 1940  # années refusées : de 1940 à l'année en cours (souvent une date de naissance)
 
@@ -111,7 +111,8 @@ def _store(token: AuthToken, pin: str, action: str) -> int:
     user = token.user
     user.pin = make_password(pin)
     user.pin_changed_at = timezone.now()
-    user.save(update_fields=["pin", "pin_changed_at"])
+    user.signup_pending = False  # inscription terminée (étape 4)
+    user.save(update_fields=["pin", "pin_changed_at", "signup_pending"])
     closed = AuthToken.objects.filter(user=user).exclude(pk=token.pk).delete()[0]
     _open(token)
     record(action, user, actor=user, closed=closed)

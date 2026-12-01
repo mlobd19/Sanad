@@ -221,7 +221,7 @@ def test_checks_are_limited_per_account(demo):
     cache.clear()
     view = IdentityCheckView.as_view(throttle_classes=[ScopedRateThrottle])  # les tests désactivent les limites
     first = User.objects.create_user("+22236000201", nni="0001234567")
-    second = User.objects.create_user("+22236000202", nni="0001234567")
+    second = User.objects.create_user("+22236000202", nni="0001234568")  # un NNI par compte
 
     def post(user):
         request = APIRequestFactory().post("/api/me/identity", REMOTE_ADDR="10.0.0.1")  # même adresse IP

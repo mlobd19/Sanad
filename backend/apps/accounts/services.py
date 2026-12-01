@@ -1,6 +1,7 @@
 """Connexion et comptes.
 
-- Particuliers : numéro de téléphone + code SMS (le compte se crée au premier code).
+- Particuliers : numéro de téléphone + code SMS. Numéro inconnu : inscription (conditions acceptées avant le
+  SMS, compte créé au code SMS, puis NNI et code PIN dans l'app) ; numéro connu : code SMS puis code PIN.
 - Comptes professionnels (agents assureurs, membres d'entreprise) : email + mot de
   passe, puis code SMS envoyé au téléphone du compte. Le même numéro peut porter un
   compte particulier : la connexion par SMS seul n'ouvre jamais que celui-ci.
@@ -16,7 +17,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -24,7 +25,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from apps.audit.models import record
 from apps.notifications.service import notify
 
-from . import identity
+from . import identity, terms
 from .models import IdentityCheck, OtpCode, User, normalize_phone
 
 PRO_CHALLENGE_SALT = "sanad.pro-login"
@@ -103,25 +104,109 @@ def check_code(phone: str, code: str, purpose: str) -> None:
 # --- Particuliers : téléphone + code SMS ----------------------------------------------
 
 
-def request_otp(raw_phone: str) -> OtpCode:
-    return send_code(normalize_phone(raw_phone), OtpCode.Purpose.CUSTOMER)
+NNI_TAKEN = "Ce NNI est déjà associé à un compte. Contactez l'assistance Sanad."
 
 
-def verify_otp(raw_phone: str, code: str) -> tuple[User, bool]:
-    """Vérifie le code et renvoie (compte particulier de ce numéro, créé)."""
+def customer_account(phone: str) -> User | None:
+    """Compte particulier (ou de l'équipe) de ce numéro ; jamais un compte pro, même s'il partage le numéro."""
+    return User.objects.filter(phone=phone).exclude(role__in=User.PRO_ROLES).first()
+
+
+def phone_status(raw_phone: str) -> str:
+    """« existing » : numéro connu, connexion ; « new » : inscription (conditions à accepter avant le SMS)."""
+    return "existing" if customer_account(normalize_phone(raw_phone)) else "new"
+
+
+def _require_terms(phone: str, terms_version: str | None) -> None:
+    if customer_account(phone) is None and terms_version != terms.TERMS_VERSION:
+        raise ValidationError("Acceptez les conditions d'utilisation et la politique de confidentialité.",
+                              code="terms_required")
+
+
+def request_otp(raw_phone: str, terms_version: str | None = None) -> OtpCode:
+    """Envoie le code SMS ; numéro inconnu (inscription) : seulement si les conditions sont acceptées."""
     phone = normalize_phone(raw_phone)
+    _require_terms(phone, terms_version)
+    return send_code(phone, OtpCode.Purpose.CUSTOMER)
+
+
+def verify_otp(raw_phone: str, code: str, terms_version: str | None = None) -> tuple[User, bool]:
+    """Vérifie le code et renvoie (compte particulier de ce numéro, créé). Un compte créé ici commence
+    l'inscription (NNI puis code PIN dans l'app) et porte l'acceptation des conditions (journal)."""
+    phone = normalize_phone(raw_phone)
+    _require_terms(phone, terms_version)  # avant le code : il n'est pas consommé pour rien
     check_code(phone, code, OtpCode.Purpose.CUSTOMER)
-    # Jamais un compte pro, même s'il partage ce numéro.
-    user = User.objects.filter(phone=phone).exclude(role__in=User.PRO_ROLES).first()
+    user = customer_account(phone)
     # Ni un compte de l'équipe : le SMS seul ne suffit pas, le back-office exige mot de passe + code.
     if user is not None and (user.is_staff or user.role == User.Role.STAFF):
         record("user.login_failed", user, step="sms_only", backoffice=True)
         raise OtpError(STAFF_USE_BACKOFFICE)
     created = user is None
     if created:
-        user = User.objects.create_user(phone)
+        user = User.objects.create_user(phone, signup_pending=True)
+        terms.accept(user, terms_version)
     record("user.login", user, actor=user, created=created)
     return user, created
+
+
+def signup_step(user: User) -> str | None:
+    """Étape d'une inscription en cours : « identity » (NNI) puis « pin » (code) ; None une fois terminée."""
+    if not user.signup_pending or user.pin:
+        return None
+    return "pin" if user.nni else "identity"
+
+
+def nni_used_elsewhere(user: User, nni: str) -> bool:
+    return User.objects.filter(role=User.Role.CUSTOMER, nni=nni).exclude(pk=user.pk).exists()
+
+
+def _refuse_taken_nni(user: User, nni: str) -> None:
+    """NNI d'un autre compte particulier : message neutre (jamais le numéro de l'autre compte), détail au journal."""
+    IdentityCheck.objects.create(user=user, provider="sanad", nni=nni, outcome=IdentityCheck.Outcome.NNI_TAKEN)
+    record("kyc.nni_taken", user, actor=user)
+    raise ValidationError(NNI_TAKEN, code="nni_taken")
+
+
+def signup_identity(user: User, raw_nni: str) -> str:
+    """Inscription, étape 3 : NNI → verify_eid. Renvoie le résultat enregistré (IdentityCheck.Outcome).
+
+    - valid : identité vérifiée, nom officiel ; no_eid, phone_mismatch, unavailable : NNI gardé, le client
+      continue (paiement bloqué tant que l'identité n'est pas vérifiée ; injoignable : nouvelle tentative à
+      l'ouverture suivante du profil) ;
+    - not_found : NNI non gardé, le client corrige les chiffres ; NNI d'un autre compte : refusé (nni_taken).
+    """
+    nni = str(raw_nni or "").strip()
+    if user.kyc_status == User.KycStatus.VERIFIED:
+        if nni == user.nni:
+            return IdentityCheck.Outcome.VALID  # retour à l'étape 3 après la vérification
+        raise ValidationError("Votre NNI est lié à votre identité vérifiée : il ne peut plus être modifié.",
+                              code="nni_locked")
+    if not nni:
+        raise ValidationError("Saisissez votre NNI.", code="missing_nni")
+    if not identity.NNI_PATTERN.match(nni):
+        raise ValidationError("Le NNI compte 10 chiffres.", code="invalid_nni")
+    if nni_used_elsewhere(user, nni):
+        _refuse_taken_nni(user, nni)
+    user.nni = nni
+    try:
+        with transaction.atomic():
+            user.save(update_fields=["nni"])
+    except IntegrityError:  # même NNI enregistré au même instant par un autre compte
+        user.nni = ""
+        _refuse_taken_nni(user, nni)
+    outcome = verify_identity(user)
+    if outcome == IdentityCheck.Outcome.NOT_FOUND:
+        user.nni = ""  # à corriger : l'inscription reste à l'étape du NNI
+        user.save(update_fields=["nni"])
+    return outcome
+
+
+def identity_pending(user: User) -> bool:
+    """Vérification restée sans réponse (ANRPTS injoignable) : l'app la relance à l'ouverture du profil."""
+    if user.kyc_status == User.KycStatus.VERIFIED or not user.nni:
+        return False
+    last = user.identity_checks.filter(purpose=IdentityCheck.Purpose.PROFILE).first()
+    return last is not None and last.outcome == IdentityCheck.Outcome.UNAVAILABLE
 
 
 # --- Comptes professionnels : email + mot de passe + code SMS -----------------------------
@@ -291,9 +376,16 @@ def update_profile(user: User, data: dict) -> User:
         # Le NNI porte le nom officiel repris de l'ANRPTS et les attestations en cours : il est figé.
         raise ValidationError("Votre NNI est lié à votre identité vérifiée : il ne peut plus être modifié.",
                               code="nni_locked")
+    if nni_changed and str(data["nni"]).strip() and nni_used_elsewhere(user, str(data["nni"]).strip()):
+        _refuse_taken_nni(user, str(data["nni"]).strip())
     for key in fields:
         setattr(user, key, str(data[key]).strip())
-    user.save(update_fields=fields)
+    try:
+        with transaction.atomic():
+            user.save(update_fields=fields)
+    except IntegrityError:
+        user.refresh_from_db()
+        _refuse_taken_nni(user, str(data["nni"]).strip())
     return user
 
 

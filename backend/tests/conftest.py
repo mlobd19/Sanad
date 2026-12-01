@@ -7,6 +7,7 @@ from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounts.terms import TERMS_VERSION
 from apps.catalog.models import Insurer
 from apps.notifications.backends import MemoryBackend
 from apps.attestations.signing import generate_seed_b64
@@ -52,12 +53,17 @@ def outbox():
 TEST_PIN = "2580"  # accepté : ni suite, ni répétition, ni année, ni fin d'un numéro de test
 
 
-def login(client: APIClient, phone: str, pin: str | None = TEST_PIN) -> dict:
-    """Connexion d'un particulier : code SMS puis code PIN, choisi ou saisi (pin=None : s'arrête après le SMS)."""
-    client.post("/api/auth/otp/request", {"phone": phone}, format="json")
+def sms_code() -> str:
     sms = [m for m in MemoryBackend.outbox if m["channel"] == "sms"][-1]
-    code = re.search(r"\b(\d{6})\b", sms["body"]).group(1)
-    resp = client.post("/api/auth/otp/verify", {"phone": phone, "code": code}, format="json")
+    return re.search(r"\b(\d{6})\b", sms["body"]).group(1)
+
+
+def login(client: APIClient, phone: str, pin: str | None = TEST_PIN) -> dict:
+    """Connexion d'un particulier : code SMS (inscription d'un numéro inconnu, conditions acceptées) puis code
+    PIN, choisi ou saisi (pin=None : s'arrête après le SMS). Conditions acceptées si le compte ne l'a pas fait."""
+    body = {"phone": phone, "terms_version": TERMS_VERSION}
+    assert client.post("/api/auth/otp/request", body, format="json").status_code == 202
+    resp = client.post("/api/auth/otp/verify", {**body, "code": sms_code()}, format="json")
     assert resp.status_code == 200, resp.data
     client.credentials(HTTP_AUTHORIZATION=f"Token {resp.data['token']}")
     if pin is not None:
@@ -65,6 +71,8 @@ def login(client: APIClient, phone: str, pin: str | None = TEST_PIN) -> dict:
         step = "setup" if resp.data["pin"] == "setup" else "unlock"
         done = client.post(f"/api/auth/pin/{step}", {"pin": pin}, format="json")
         assert done.status_code == 200, done.data
+        if not done.data["user"]["terms_ok"]:  # compte créé avant les conditions
+            assert client.post("/api/auth/terms", {"version": TERMS_VERSION}, format="json").status_code == 200
     return resp.data
 
 

@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OtpCode, User, normalize_phone
+from apps.accounts.terms import TERMS_VERSION
 from apps.attestations.models import Attestation
 from apps.audit.models import AuditEvent
 from apps.payments.models import Payment, Refund
@@ -37,10 +38,11 @@ def test_otp_login_creates_account(demo, outbox):
 
 def test_otp_wrong_code_then_lockout(demo, settings):
     client = APIClient()
-    client.post("/api/auth/otp/request", {"phone": "36000010"}, format="json")
+    body = {"phone": "36000010", "terms_version": TERMS_VERSION}  # numéro inconnu : inscription
+    client.post("/api/auth/otp/request", body, format="json")
     for _ in range(settings.OTP_MAX_ATTEMPTS):
-        assert client.post("/api/auth/otp/verify", {"phone": "36000010", "code": "000000"}, format="json").status_code == 400
-    resp = client.post("/api/auth/otp/verify", {"phone": "36000010", "code": "000000"}, format="json")
+        assert client.post("/api/auth/otp/verify", {**body, "code": "000000"}, format="json").status_code == 400
+    resp = client.post("/api/auth/otp/verify", {**body, "code": "000000"}, format="json")
     assert "Trop de tentatives" in resp.data["detail"]
 
 

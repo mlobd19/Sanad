@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.models import OtpCode
+from apps.accounts.terms import TERMS_VERSION
 from apps.payments.models import Payment, Refund
 from apps.policies.models import Policy
 
@@ -23,7 +24,8 @@ pytestmark = pytest.mark.django_db
 # --- 2. Codes SMS : 5 par numéro et par heure, en plus de la limite par adresse IP ---------------------
 
 def ask_code(phone, ip):
-    return APIClient(REMOTE_ADDR=ip).post("/api/auth/otp/request", {"phone": phone}, format="json")
+    body = {"phone": phone, "terms_version": TERMS_VERSION}  # numéro inconnu : conditions acceptées
+    return APIClient(REMOTE_ADDR=ip).post("/api/auth/otp/request", body, format="json")
 
 
 def test_sms_codes_limited_per_number_whatever_the_ip(outbox):

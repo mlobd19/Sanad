@@ -95,6 +95,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Particuliers : code PIN à 4 chiffres (accounts/pin.py), haché par le hacheur de mots de passe de Django.
     pin = models.CharField(max_length=128, blank=True, verbose_name=_("code PIN (haché)"))
     pin_changed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("code PIN choisi le"))
+    # Conditions d'utilisation et politique de confidentialité acceptées (accounts/terms.py) : version et date.
+    terms_version = models.CharField(max_length=20, blank=True, verbose_name=_("version des conditions acceptées"))
+    terms_accepted_at = models.DateTimeField(null=True, blank=True, verbose_name=_("conditions acceptées le"))
+    # Inscription en cours (parcours en 4 étapes de l'app) : vrai jusqu'au choix du code PIN.
+    signup_pending = models.BooleanField(default=False, verbose_name=_("inscription en cours"))
 
     objects = UserManager()
 
@@ -113,7 +118,15 @@ class User(AbstractBaseUser, PermissionsMixin):
                 condition=~models.Q(role__in=["insurer_agent", "company_member"]),
                 name="unique_phone_personal_account",
                 violation_error_message="Un compte existe déjà avec ce numéro.",
-            )
+            ),
+            # Un NNI n'appartient qu'à un seul compte particulier (les voyageurs d'un contrat voyage ne sont
+            # pas des comptes : un parent peut assurer son enfant).
+            models.UniqueConstraint(
+                fields=["nni"],
+                condition=models.Q(role="customer") & ~models.Q(nni=""),
+                name="unique_nni_customer_account",
+                violation_error_message="Ce NNI est déjà associé à un compte.",
+            ),
         ]
 
     @property
@@ -182,6 +195,7 @@ class IdentityCheck(models.Model):
         NO_EID = "no_eid", _("Pas d'identité numérique valide")
         PHONE_MISMATCH = "phone_mismatch", _("Téléphone de l'eID différent du compte")
         UNAVAILABLE = "unavailable", _("ANRPTS injoignable")
+        NNI_TAKEN = "nni_taken", _("NNI déjà associé à un autre compte")
 
     class Purpose(models.TextChoices):
         PROFILE = "profile", _("Profil du compte")

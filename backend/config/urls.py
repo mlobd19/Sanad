@@ -14,6 +14,7 @@ from .health import health
 
 api = [
     # Compte et identité numérique (eID)
+    path("auth/phone", accounts.PhoneView.as_view()),
     path("auth/otp/request", accounts.OtpRequestView.as_view()),
     path("auth/otp/verify", accounts.OtpVerifyView.as_view()),
     path("auth/pro/login", accounts.ProLoginView.as_view()),
@@ -26,6 +27,9 @@ api = [
     path("auth/pin/setup", accounts.PinSetupView.as_view()),
     path("auth/pin/unlock", accounts.PinUnlockView.as_view()),
     path("auth/pin/change", accounts.PinChangeView.as_view()),
+    path("auth/signup", accounts.SignupView.as_view()),
+    path("auth/signup/identity", accounts.SignupIdentityView.as_view()),
+    path("auth/terms", accounts.TermsView.as_view()),
     path("me", accounts.MeView.as_view()),
     path("me/identity", accounts.IdentityCheckView.as_view()),
     # Biens, devis, polices

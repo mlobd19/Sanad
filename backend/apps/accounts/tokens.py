@@ -6,7 +6,8 @@
 - Jeton expiré ou révoqué → 401 : l'app renvoie vers /connexion (lib/spaces.ts).
 - En-tête inchangé pour l'app : « Authorization: Token <jeton> ».
 - Particulier : le jeton seul n'ouvre rien ; il faut une session ouverte par le code PIN (accounts/pin.py).
-  Sinon 403 « pin_required » (code à saisir) ou « pin_setup » (code à choisir après le SMS), sauf pour
+  Sinon 403 « pin_required » (code à saisir) ou « pin_setup » (code à choisir après le SMS), puis
+  « terms_required » tant que les conditions en vigueur ne sont pas acceptées (accounts/terms.py), sauf pour
   les vues marquées `pin_exempt` (code PIN, déconnexion) ; une vue publique (AllowAny) le traite en visiteur.
 """
 import hashlib
@@ -20,7 +21,7 @@ from rest_framework.authentication import BaseAuthentication, get_authorization_
 from rest_framework.exceptions import APIException, AuthenticationFailed
 from rest_framework.permissions import AllowAny
 
-from . import pin
+from . import pin, terms
 from .models import AuthToken, User
 
 KEYWORD = "Token"
@@ -69,7 +70,8 @@ class PinRequired(APIException):
     status_code = status.HTTP_403_FORBIDDEN
 
     def __init__(self, code: str):
-        message = "Choisissez votre code." if code == "pin_setup" else "Entrez votre code."
+        message = {"pin_setup": "Choisissez votre code.",
+                   "terms_required": "Acceptez les conditions d'utilisation."}.get(code, "Entrez votre code.")
         super().__init__({"detail": message, "code": code})
 
 
@@ -112,10 +114,16 @@ class ExpiringTokenAuthentication(BaseAuthentication):
         view = (getattr(request, "parser_context", None) or {}).get("view")
         if getattr(view, "pin_exempt", False):
             return True
+        public = any(permission is AllowAny for permission in getattr(view, "permission_classes", ()))
         if current == "open":
             pin.touch(token)
+            # Compte créé avant les conditions (ou nouvelle version des textes) : les accepter d'abord.
+            if terms.needs_acceptance(token.user) and not getattr(view, "terms_exempt", False):
+                if public:
+                    return False
+                raise PinRequired("terms_required")
             return True
-        if any(permission is AllowAny for permission in getattr(view, "permission_classes", ())):
+        if public:
             return False
         raise PinRequired("pin_setup" if current == "setup" else "pin_required")
 

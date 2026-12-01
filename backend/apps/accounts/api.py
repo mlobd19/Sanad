@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import record
 
-from . import pin, services
+from . import pin, services, terms
 from .models import IdentityCheck, User
 from .services import LoginError, OtpError, OtpRateLimited, request_otp, verify_otp
 from .tokens import issue_token, revoke_others
@@ -16,9 +16,23 @@ from .tokens import issue_token, revoke_others
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "phone", "email", "full_name", "full_name_ar", "nni", "language", "kyc_status", "role"]
+        fields = ["id", "phone", "email", "full_name", "full_name_ar", "nni", "language", "kyc_status", "role",
+                  "terms_ok", "identity_pending"]
         # Le nom d'un particulier vient de l'ANRPTS (eID) : seuls le NNI et la langue se modifient.
         read_only_fields = ["id", "phone", "email", "full_name", "full_name_ar", "kyc_status", "role"]
+        # Unicité du NNI vérifiée par services.update_profile (message neutre, journal), pas par DRF.
+        validators = []
+        extra_kwargs = {"nni": {"validators": []}}
+
+    # Conditions en vigueur acceptées ; vérification d'identité restée sans réponse (relancée par le profil).
+    terms_ok = serializers.SerializerMethodField()
+    identity_pending = serializers.SerializerMethodField()
+
+    def get_terms_ok(self, user) -> bool:
+        return not terms.needs_acceptance(user)
+
+    def get_identity_pending(self, user) -> bool:
+        return services.identity_pending(user)
 
 
 class CustomerOnly:
@@ -30,18 +44,39 @@ class CustomerOnly:
             self.permission_denied(request, message="Réservé aux comptes particuliers.")
 
 
+def error(exc: DjangoValidationError, status: int = 400) -> Response:
+    return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=status)
+
+
+class PhoneView(APIView):
+    """POST {phone} → {account: « existing » (connexion) ou « new » (inscription), terms_version}. Aucun SMS."""
+
+    permission_classes = [AllowAny]
+    throttle_scope = "otp"
+    pin_exempt = True
+
+    def post(self, request):
+        try:
+            account = services.phone_status(request.data.get("phone", ""))
+        except DjangoValidationError as exc:
+            return error(exc)
+        return Response({"account": account, "terms_version": terms.TERMS_VERSION})
+
+
 class OtpRequestView(APIView):
+    """POST {phone, terms_version?} : code SMS. Numéro inconnu : conditions acceptées obligatoires (terms_required)."""
+
     permission_classes = [AllowAny]
     throttle_scope = "otp"
     pin_exempt = True  # « Code oublié ? » : retour au code SMS
 
     def post(self, request):
         try:
-            request_otp(request.data.get("phone", ""))
+            request_otp(request.data.get("phone", ""), request.data.get("terms_version"))
         except OtpRateLimited as exc:
             return Response({"detail": exc.messages[0], "code": "sms_rate_limited"}, status=429)
         except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0]}, status=400)
+            return error(exc)
         return Response({"detail": "Code envoyé par SMS."}, status=202)
 
 
@@ -52,14 +87,18 @@ class OtpVerifyView(APIView):
 
     def post(self, request):
         try:
-            user, created = verify_otp(request.data.get("phone", ""), request.data.get("code", ""))
-        except (OtpError, DjangoValidationError) as exc:
-            message = exc.messages[0] if isinstance(exc, DjangoValidationError) else str(exc)
-            return Response({"detail": message}, status=400)
+            user, created = verify_otp(request.data.get("phone", ""), request.data.get("code", ""),
+                                       request.data.get("terms_version"))
+        except DjangoValidationError as exc:
+            return error(exc)
+        except OtpError as exc:
+            return Response({"detail": str(exc)}, status=400)
         # Le jeton n'ouvre rien sans le code PIN : à choisir (« setup », compte sans code) ou à saisir
         # (« verify », compte qui en a déjà un ; « Code oublié ? » permet alors d'en choisir un nouveau).
+        # « signup_step » : inscription en cours (« identity » puis « pin »), reprise là où elle s'était arrêtée.
         return Response({"token": issue_token(user, request), "created": created,
-                         "pin": "verify" if user.pin else "setup", "user": UserSerializer(user).data})
+                         "pin": "verify" if user.pin else "setup", "signup_step": services.signup_step(user),
+                         "user": UserSerializer(user).data})
 
 
 class ProLoginView(APIView):
@@ -204,6 +243,7 @@ class PinStatusView(CustomerOnly, APIView):
             "full_name": user.full_name,
             "full_name_ar": user.full_name_ar,
             "phone_end": user.phone[-2:],
+            "signup_step": services.signup_step(user),
         })
 
 
@@ -248,3 +288,50 @@ class PinChangeView(CustomerOnly, APIView):
         except pin.PinError as exc:
             return pin_error(exc)
         return Response({"closed": closed})
+
+
+# --- Inscription des particuliers (étapes 3 et 4 dans l'app) et conditions d'utilisation -------------------
+
+class SignupView(CustomerOnly, APIView):
+    """GET : état de l'inscription (étape, NNI, identité). Juste après le code SMS, avant le code PIN."""
+
+    pin_exempt = True
+
+    def get(self, request):
+        user = request.user
+        return Response({"step": services.signup_step(user), "nni": user.nni, "kyc_status": user.kyc_status,
+                         "full_name": user.full_name, "full_name_ar": user.full_name_ar})
+
+
+class SignupIdentityView(CustomerOnly, APIView):
+    """POST {nni} : étape 3, vérification de l'identité numérique (eID). Réponse « outcome » : verified,
+    nni_not_found, no_eid, not_verified ou unavailable (le client continue) ; 400 nni_taken, invalid_nni…"""
+
+    pin_exempt = True
+    throttle_scope = "identity"
+    OUTCOMES = {**IdentityCheckView.PUBLIC_OUTCOMES, IdentityCheck.Outcome.UNAVAILABLE: "unavailable"}
+
+    def post(self, request):
+        user = request.user
+        if services.signup_step(user) is None or pin.state(request.auth) != "setup":
+            return Response({"detail": "Aucune inscription en cours.", "code": "signup_closed"}, status=400)
+        try:
+            outcome = services.signup_identity(user, request.data.get("nni", ""))
+        except DjangoValidationError as exc:
+            return error(exc)
+        user.refresh_from_db()
+        return Response({"outcome": self.OUTCOMES[outcome], "step": services.signup_step(user),
+                         "full_name": user.full_name, "full_name_ar": user.full_name_ar, "nni": user.nni})
+
+
+class TermsView(CustomerOnly, APIView):
+    """POST {version} : acceptation des conditions en vigueur (compte créé avant elles, ou textes modifiés)."""
+
+    terms_exempt = True
+
+    def post(self, request):
+        try:
+            terms.accept(request.user, request.data.get("version", ""))
+        except DjangoValidationError as exc:
+            return error(exc)
+        return Response({"user": UserSerializer(request.user).data})

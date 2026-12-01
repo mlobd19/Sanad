@@ -1362,3 +1362,15 @@ msgstr "آخر إدخال للرمز السري"
 
 msgid "codes PIN faux de suite"
 msgstr "رموز سرية خاطئة متتالية"
+
+msgid "version des conditions acceptées"
+msgstr "نسخة الشروط المقبولة"
+
+msgid "conditions acceptées le"
+msgstr "تاريخ قبول الشروط"
+
+msgid "inscription en cours"
+msgstr "تسجيل قيد الإنجاز"
+
+msgid "NNI déjà associé à un autre compte"
+msgstr "الرقم الوطني مرتبط بحساب آخر"
