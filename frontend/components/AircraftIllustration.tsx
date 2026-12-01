@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-// Avion de ligne de profil, nez à droite, posé sur son train : même repère que les véhicules
+// Avion de ligne de profil, nez à droite, sans train d'atterrissage : même repère que les véhicules
 // (VehicleIllustration : viewBox 0 0 240 112, sol à y = 104), même gris métallisé, mêmes vitres, même contour.
 // Dessin original et générique : aucune compagnie, aucune livrée, aucun modèle d'avion reconnaissable.
 const FUSELAGE = "M16 46 L210 46 Q226 47 229 58 Q227 70 208 71 L58 71 Q34 70 16 52 Z";
@@ -15,8 +15,6 @@ const DOOR = "M190 49 L197 49 L197 66 L190 66 Z";
 const SHINE = "M26 50 Q120 48 214 49";
 // Hublots de la cabine, en ligne.
 const WINDOWS = Array.from({ length: 12 }, (_, i) => 74 + i * 9.5);
-// Train d'atterrissage : avant (sous le nez) et principal (sous l'aile).
-const GEAR = [{ x: 196, top: 71, wheels: [196] }, { x: 112, top: 70, wheels: [106, 118] }];
 
 const OUTLINE = "#2e363b";
 
@@ -28,7 +26,6 @@ export function AircraftIllustration({ width = 120, label }: { width?: number; l
   const id = useId().replace(/:/g, "");
   const metal = `plane-metal-${id}`;
   const glass = `plane-glass-${id}`;
-  const rim = `plane-rim-${id}`;
   return (
     <svg
       className="vehicle-illustration"
@@ -53,10 +50,6 @@ export function AircraftIllustration({ width = 120, label }: { width?: number; l
           <stop offset="0.6" stopColor="#7a8790" />
           <stop offset="1" stopColor="#a9b3ba" />
         </linearGradient>
-        <radialGradient id={rim} cx="0.4" cy="0.35" r="0.7">
-          <stop offset="0" stopColor="#eef0f1" />
-          <stop offset="1" stopColor="#8e979d" />
-        </radialGradient>
       </defs>
       <ellipse cx="120" cy="105" rx="108" ry="4" fill="#000" opacity="0.16" />
       {/* Halo clair : le contour reste lisible sur fond sombre (quasi invisible sur fond clair). */}
@@ -66,18 +59,6 @@ export function AircraftIllustration({ width = 120, label }: { width?: number; l
         <path d={WING} />
         <path d={ENGINE} />
       </g>
-      {/* Train d'atterrissage, derrière le fuselage et l'aile. */}
-      {GEAR.map((g) => (
-        <g key={g.x}>
-          <path d={`M${g.x} ${g.top} L${g.x} 96`} stroke={OUTLINE} strokeWidth="3" strokeLinecap="round" />
-          {g.wheels.map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="98" r="6" fill="#2b3236" stroke={OUTLINE} strokeWidth="1.6" />
-              <circle cx={x} cy="98" r="2.6" fill={`url(#${rim})`} />
-            </g>
-          ))}
-        </g>
-      ))}
       <path d={FIN} fill={`url(#${metal})`} stroke={OUTLINE} strokeWidth="2.2" strokeLinejoin="round" />
       <path d={FUSELAGE} fill={`url(#${metal})`} stroke={OUTLINE} strokeWidth="2.2" strokeLinejoin="round" />
       <path d={STABILIZER} fill={`url(#${metal})`} stroke={OUTLINE} strokeWidth="1.6" strokeLinejoin="round" />
