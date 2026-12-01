@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { StackedLogo } from "@/components/Logo";
 import { ThemeIconButton } from "@/components/ThemeChoice";
+import { useNav } from "@/components/NavLink";
 import { OtpLogin, type OtpResult } from "@/components/OtpLogin";
 import { ProLoginForm } from "@/components/ProAuth";
 import { LanguageButton } from "@/components/LanguageButton";
-import { pinUrl, setToken } from "@/lib/api";
+import { getToken, pinUrl, setToken } from "@/lib/api";
+import { readDraft, saveDraft, signupPath } from "@/lib/signup";
 import { useI18n, type Key } from "@/lib/i18n";
 import { useRedirectIfLoggedIn, type LoginTab } from "@/lib/spaces";
 
@@ -53,10 +55,25 @@ function Login() {
     tabRefs.current[TABS[j].id]?.focus();
   }
 
-  // Code SMS validé : l'appareil choisit ensuite le code PIN du compte (app/connexion/code), qui ouvre la session.
-  async function onVerified({ token }: OtpResult) {
+  const nav = useNav();
+
+  // Inscription commencée sur cet appareil puis interrompue avant le code SMS : reprise à la même étape.
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft && !getToken()) router.replace(draft.step === "sms" ? "/inscription/sms" : "/inscription");
+  }, [router]);
+
+  // Code SMS validé : inscription restée en cours (reprise à l'étape 3 ou 4), sinon le code PIN du compte
+  // (app/connexion/code), qui ouvre la session.
+  async function onVerified({ token, signup_step }: OtpResult) {
     setToken(token);
-    router.replace(forgot ? "/connexion/code?oubli=1" : pinUrl());
+    router.replace(signupPath(signup_step) ?? (forgot ? "/connexion/code?oubli=1" : pinUrl()));
+  }
+
+  // Numéro inconnu : inscription en 4 étapes, en commençant par les conditions d'utilisation.
+  function onNewNumber(phone: string) {
+    saveDraft({ phone, terms: "", step: "phone" });
+    nav.push("/inscription");
   }
   // « Code oublié ? » : après le code SMS, choix d'un nouveau code.
   const forgot = params.get("oubli") === "1";
@@ -107,7 +124,8 @@ function Login() {
                 <p className="banner sand" role="alert" style={{ margin: "0 0 18px" }}>{t(reasonKey)}</p>
               )}
               {tab === "particulier" ? (
-                <OtpLogin key="particulier" title={t("loginTitle")} intro={t("loginIntro")} onVerified={onVerified} />
+                <OtpLogin key="particulier" title={t("loginTitle")} intro={t("loginIntro")} onVerified={onVerified}
+                  onNewNumber={onNewNumber} />
               ) : (
                 <ProLoginForm
                   key="pro"

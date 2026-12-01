@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { api, ApiError, getToken, isPinGate, pinUrl, setToken, type User } from "@/lib/api";
+import { api, ApiError, gateUrl, getToken, isPinGate, setToken, type User } from "@/lib/api";
 
 export type Role = "customer" | "company_member" | "insurer_agent" | "staff";
 
@@ -125,9 +125,9 @@ export function useRedirectIfLoggedIn(): "checking" | "anonymous" {
         if (me.role === "staff") setState("anonymous");
       })
       .catch((err) => {
-        // Particulier dont la session du code PIN est fermée : écran du code, sans SMS.
+        // Particulier dont la session du code PIN est fermée : écran du code, sans SMS (ou conditions à accepter).
         if (err instanceof ApiError && isPinGate(err.status, err.code)) {
-          router.replace(pinUrl());
+          router.replace(gateUrl(err.code));
           return;
         }
         setToken(null);
@@ -139,7 +139,8 @@ export function useRedirectIfLoggedIn(): "checking" | "anonymous" {
 
 /** Écran où revenir après le code PIN : une adresse de l'app client seulement (jamais un autre site). */
 export function safeReturn(value: string | null): string {
-  return value && /^\/(?![/\\])/.test(value) && !value.startsWith("/connexion") ? value : HOMES.customer;
+  return value && /^\/(?![/\\])/.test(value) && !value.startsWith("/connexion") && !value.startsWith("/inscription")
+    ? value : HOMES.customer;
 }
 
 /** Vrai / faux une fois le navigateur lu (null pendant le rendu serveur : pas d'écart d'hydratation). */

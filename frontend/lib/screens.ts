@@ -31,6 +31,12 @@ export type Screen = {
 };
 
 const SCREENS: { pattern: RegExp; params: string[]; screen: Screen }[] = [
+  // Connexion puis inscription d'un particulier (hors du layout client) : seulement le sens des transitions.
+  { pattern: /^\/connexion$/, params: [], screen: { id: "login", depth: 0 } },
+  { pattern: /^\/inscription$/, params: [], screen: { id: "signupPhone", depth: 1 } },
+  { pattern: /^\/inscription\/sms$/, params: [], screen: { id: "signupSms", depth: 2 } },
+  { pattern: /^\/inscription\/identite$/, params: [], screen: { id: "signupIdentity", depth: 3 } },
+  { pattern: /^\/inscription\/code$/, params: [], screen: { id: "signupPin", depth: 4 } },
   { pattern: /^\/$/, params: [], screen: { id: "home", depth: 0, tab: true } },
   { pattern: /^\/contrats$/, params: [], screen: { id: "contracts", depth: 0, tab: true, title: "myContracts" } },
   { pattern: /^\/profil$/, params: [], screen: { id: "profile", depth: 0, tab: true, title: "profileTitle" } },

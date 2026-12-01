@@ -10,7 +10,7 @@ import { ErrorLine } from "./Shell";
 
 const RESEND_DELAY = 30;
 
-export type OtpResult = { token: string; user: User };
+export type OtpResult = { token: string; user: User; signup_step?: string | null };
 
 function message(err: unknown, fallback: string) {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -167,9 +167,11 @@ type Props = {
    * une erreur, son message s'affiche et le formulaire revient à l'étape « numéro ».
    */
   onVerified: (result: OtpResult) => Promise<void>;
+  /** Numéro sans compte : inscription (conditions à accepter avant tout SMS). */
+  onNewNumber: (phone: string) => void;
 };
 
-export function OtpLogin({ title, intro, onVerified }: Props) {
+export function OtpLogin({ title, intro, onVerified, onNewNumber }: Props) {
   const { t } = useI18n();
   const [phone, setPhone] = useState("");
   const [step, setStep] = useState<"phone" | "code">("phone");
@@ -181,6 +183,9 @@ export function OtpLogin({ title, intro, onVerified }: Props) {
     setBusy(true);
     setError("");
     try {
+      // Numéro connu : code SMS tout de suite ; numéro inconnu : inscription, sans SMS à ce stade.
+      const { account } = await api<{ account: "new" | "existing" }>("auth/phone", { body: { phone } });
+      if (account === "new") return onNewNumber(phone);
       await api("auth/otp/request", { body: { phone } });
       setStep("code");
     } catch (err) {

@@ -82,12 +82,12 @@ def test_customers_reach_the_pin_screen_after_sms_and_when_locked():
     assert '"pinBlocked"' in login
     api = source("lib", "api.ts")
     assert 'code === "pin_required" || code === "pin_setup"' in api
-    assert "window.location.href = pinUrl(path + window.location.search)" in api
+    assert "window.location.href = gateUrl(code, path + window.location.search)" in api
     pin_screen = source(*SCREENS[0])
     # « Code oublié ? » : juste après le SMS (nouvel appareil), nouveau code ici ; sinon retour au code SMS.
     assert 'onClick={forgot}' in pin_screen and 'await logout(router, "customer", "?oubli=1")' in pin_screen
     assert 'if (status?.state === "verify")' in pin_screen and 'params.get("oubli") === "1"' in pin_screen
-    assert 'router.replace(forgot ? "/connexion/code?oubli=1" : pinUrl())' in login
+    assert 'router.replace(signupPath(signup_step) ?? (forgot ? "/connexion/code?oubli=1" : pinUrl()))' in login
     assert '{ id: "pinChange", depth: 1, title: "pinChangeTitle"' in source("lib", "screens.ts")
     assert 'href="/profil/code"' in source("app", "(client)", "profil", "page.tsx")
 

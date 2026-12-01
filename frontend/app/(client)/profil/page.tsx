@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/Icon";
 import { ThemeChoicePicker } from "@/components/ThemeChoice";
@@ -29,6 +29,7 @@ const ID_ERRORS: Record<string, Key> = {
   invalid_nni: "idInvalidNni",
   already_verified: "idVerified",
   nni_locked: "idNniLocked",
+  nni_taken: "nniTaken",
 };
 
 export default function ProfilePage() {
@@ -51,6 +52,17 @@ export default function ProfilePage() {
   useEffect(() => {
     if (user) setNni(user.nni);
   }, [user]);
+
+  // Vérification restée sans réponse (ANRPTS injoignable à l'inscription) : nouvelle tentative, une fois par
+  // ouverture du profil, sans rien demander au client.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!user?.identity_pending || retried.current) return;
+    retried.current = true;
+    api<{ outcome: IdOutcome; user: User }>("me/identity", { method: "POST" })
+      .then((r) => { setUser(r.user); setIdResult(OUTCOMES[r.outcome]); })
+      .catch(() => undefined); // toujours injoignable : nouvel essai à la prochaine ouverture
+  }, [user, setUser]);
 
   // Un seul champ, le NNI : enregistré puis vérifié (eID). Une fois l'identité vérifiée, il ne change plus.
   async function checkIdentity(e: FormEvent) {

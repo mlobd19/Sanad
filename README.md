@@ -57,7 +57,9 @@ le backend joue le rôle de l'opérateur. Ce bouton n'existe pas en production.
 | Adresse | Pour qui |
 | --- | --- |
 | `/` | Visiteur : page d'accueil (Particulier, Entreprise, Assureur partenaire, lien « Espace admin »). Client connecté : son accueil. |
-| `/connexion` | **Page de connexion unique**, onglet « Particulier » (téléphone + code SMS, puis code PIN) |
+| `/connexion` | **Page de connexion unique**, onglet « Particulier » (téléphone + code SMS, puis code PIN ; numéro inconnu → inscription) |
+| `/inscription` | Inscription d'un particulier en 4 étapes : téléphone et conditions, code SMS, NNI, code PIN |
+| `/conditions`, `/confidentialite` | Conditions d'utilisation et politique de confidentialité (texte provisoire, à valider par un juriste) |
 | `/connexion/code` | Particuliers : choix du code PIN après le SMS, puis « Entrez votre code » aux ouvertures suivantes |
 | `/connexion?espace=pro` | Même page, onglet « Professionnel » (assureurs et entreprises : email + mot de passe + code SMS) |
 | `/connexion/mot-de-passe-oublie` | Mot de passe oublié (comptes professionnels) |
@@ -81,17 +83,27 @@ superutilisateur : il a les droits métier du groupe « Équipe Sanad ».
 
 | Espace | Connexion | Identifiant | Méthode |
 | --- | --- | --- | --- |
-| Particulier (`/`) | `/connexion` | n'importe quel numéro, ex. `36000001` | code SMS (le compte se crée), puis code PIN à 4 chiffres |
+| Particulier (`/`) | `/connexion` | n'importe quel numéro, ex. `36000001` | numéro nouveau : inscription (conditions, code SMS, NNI, code PIN) ; ensuite code SMS puis code PIN |
 | Portail assureur (`/assureur`) | `/connexion?espace=pro` | `agent@mar.test` (ou nasr, medina, iman) | mot de passe + code SMS |
 | Espace entreprise (`/entreprise`) | `/connexion?espace=pro` | `entreprise@demo.test` (Entreprise démo SARL, vérifiée) | mot de passe + code SMS |
 | Back-office (`/admin/`) | `/admin/` | `+22230000000` | mot de passe + application d'authentification |
 
-### Scénarios de connexion d'un particulier (code PIN)
+### Scénarios de connexion d'un particulier (C1 : inscription et code PIN)
 
-1. **Première connexion, compte sans code** : numéro, code SMS (console du backend), puis
-   « Choisissez votre code » et « Confirmez votre code » sur le pavé numérique
-   (refusés : `0000`, `1234`, `4321`, `1212`, `2020`, une année de 1940 à aujourd'hui, les 4
-   derniers chiffres du numéro ; ex. accepté : `2580`).
+0. **Inscription, numéro inconnu** (sur `/connexion`, onglet Particulier) : indicateur d'étapes
+   vertical, 4 étapes ; retour possible 2 → 1 et 4 → 3 ; app fermée en cours de route : reprise à
+   la même étape.
+   1. Téléphone + case « J'accepte les conditions d'utilisation et la politique de
+      confidentialité » (obligatoire avant tout SMS ; version et date enregistrées) ;
+   2. Code SMS (console du backend) : le compte est créé ;
+   3. NNI (registre simulé : `1234567890` → « Bienvenue, Sidi Mohamed » ; `000…` pas d'eID et
+      `999…` injoignable → « Continuer » ; `111…` introuvable → à corriger ; NNI d'un autre compte →
+      « Ce NNI est déjà associé à un compte. Contactez l'assistance Sanad. ») ;
+   4. « Choisissez votre code » et « Confirmez votre code » sur le pavé numérique (refusés : `0000`,
+      `1234`, `4321`, `1212`, `2020`, une année de 1940 à aujourd'hui, les 4 derniers chiffres du
+      numéro ; ex. accepté : `2580`). Puis l'accueil.
+1. **Numéro connu, compte sans code** (créé avant le code PIN) : code SMS puis « Choisissez votre
+   code » ; un compte créé avant les conditions les accepte ensuite (une case, un bouton).
 2. **Nouvel appareil, compte qui a déjà un code** : numéro, code SMS, puis « Entrez votre code »
    (le code du compte, 3 essais). L'appareil est connecté ; les autres restent connectés.
 3. **Ouvertures suivantes** (ou après 15 minutes sans activité, `PIN_SESSION_IDLE`) :
@@ -313,7 +325,11 @@ n'ouvre rien sans le code PIN (403 `pin_required`, ou `pin_setup` juste après l
 
 | Méthode | Chemin | Usage |
 | --- | --- | --- |
-| POST | `/api/auth/otp/request` | `{phone}` → envoie un code par SMS |
+| POST | `/api/auth/phone` | `{phone}` → `{account: "new" \| "existing", terms_version}` (aucun SMS) |
+| POST | `/api/auth/otp/request` | `{phone, terms_version?}` → envoie un code par SMS ; numéro inconnu : conditions acceptées obligatoires (400 `terms_required`) |
+| GET | `/api/auth/signup` | Inscription en cours : étape (`identity`, `pin` ou `null`), NNI, identité |
+| POST | `/api/auth/signup/identity` | `{nni}` (étape 3) → `verified`, `nni_not_found`, `no_eid`, `not_verified` ou `unavailable` ; 400 `nni_taken` |
+| POST | `/api/auth/terms` | `{version}` : acceptation des conditions (compte créé avant elles, 403 `terms_required` sinon) |
 | POST | `/api/auth/otp/verify` | `{phone, code}` → `{token, pin, user}` ; `pin` : `setup` (code à choisir) ou `verify` (code du compte à saisir) ; refusé aux comptes professionnels |
 | GET | `/api/auth/pin` | Particulier : état du code PIN de l'appareil (`setup`, `verify`, `locked`, `open`), nom à afficher |
 | POST | `/api/auth/pin/setup` | `{pin}` juste après le SMS (10 min) : premier code, ou nouveau code (« Code oublié ? » : SMS au client) ; ferme les autres appareils ; 400 `pin_weak` si trop simple |

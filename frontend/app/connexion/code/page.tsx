@@ -10,6 +10,7 @@ import { ThemeIconButton } from "@/components/ThemeChoice";
 import { api, ApiError, getToken, setToken, type User } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { tooSimplePin, type PinStatus } from "@/lib/pin";
+import { signupPath } from "@/lib/signup";
 import { logout, safeReturn } from "@/lib/spaces";
 
 type Mode = "loading" | "choose" | "confirm" | "enter";
@@ -51,7 +52,9 @@ function Pin() {
     }
     api<PinStatus>("auth/pin")
       .then((s) => {
+        const signup = s.state === "setup" ? signupPath(s.signup_step) : null;
         if (s.state === "open") router.replace(back);
+        else if (signup) router.replace(signup); // inscription interrompue : reprise à son étape
         else {
           setStatus(s);
           // Arrivée par « Code oublié ? » : après le SMS, directement le choix du nouveau code.

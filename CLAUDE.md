@@ -47,7 +47,13 @@ compile_translations` ; sinon le test des traductions échoue.
   Chaque app garde ses tables ; la logique métier vit dans `services.py`, jamais
   dans les vues (`api.py`).
   - `accounts` : utilisateurs, OTP, identité numérique (eID), rôles `customer` / `insurer_agent` /
-    `company_member` / `staff`. Particuliers : téléphone + code SMS, puis code PIN (`pin.py`) ; le numéro
+    `company_member` / `staff`. Particuliers : téléphone + code SMS, puis code PIN (`pin.py`) ; numéro
+    inconnu → **inscription** (conditions acceptées avant tout SMS, `terms.py` : `TERMS_VERSION`, identique à
+    `frontend/lib/terms.ts`, audit « terms.accepted » ; compte créé au code SMS avec `signup_pending`, puis
+    NNI `POST /api/auth/signup/identity` et code PIN ; `services.signup_step`) ; compte créé avant les
+    conditions → 403 `terms_required` jusqu'à `POST /api/auth/terms`. **Un NNI, un seul compte particulier**
+    (contrainte `unique_nni_customer_account`, NNI non vide ; message neutre `nni_taken`, détail
+    `IdentityCheck` « nni_taken » ; voyageurs non concernés) ; le numéro
     n'est unique que parmi eux. Comptes pro (`User.PRO_ROLES`) : email + mot de
     passe + code SMS ; le SMS seul n'ouvre jamais qu'un compte particulier
     (ni compte pro, ni compte équipe).
@@ -113,8 +119,22 @@ compile_translations` ; sinon le test des traductions échoue.
     `/`, company_member → `/entreprise`, insurer_agent → `/assureur`, staff →
     `/admin/` ; `useSpace(rôle)`, garde-fou de chaque espace ; `logout`). Ne
     jamais coder une redirection liée au rôle ailleurs. `/connexion` a deux
-    onglets (Particulier : `OtpLogin` ; Professionnel : `ProAuth`) ; les
+    onglets (Particulier : `OtpLogin`, qui demande d'abord `POST /api/auth/phone` : numéro inconnu →
+    `/inscription` ; Professionnel : `ProAuth`) ; les
     anciennes `/assureur/connexion` et `/entreprise/connexion` redirigent.
+  - **Inscription d'un particulier** (`app/inscription/`, numéro inconnu sur `/connexion`) : 4 étapes avec
+    indicateur vertical (`layout.tsx` : en cours en `--green`, à venir grisées, faites cochées ; l'écran de
+    l'étape sous son titre ; transitions nav-forward / nav-back, profondeurs dans `lib/screens.ts`) :
+    1. `/inscription` téléphone + case « J'accepte les conditions d'utilisation et la politique de
+       confidentialité » (pages `/conditions`, `/confidentialite`, FR + AR, texte provisoire « À valider par
+       un juriste », `components/LegalPage.tsx`) ; 2. `/inscription/sms` ; 3. `/inscription/identite` (NNI :
+       valide → « Bienvenue, <nom> » ; pas d'eID, non vérifié ou ANRPTS injoignable → « Continuer », le
+       profil relance la vérification restée sans réponse, `identity_pending` ; introuvable ou NNI déjà
+       associé → à corriger) ; 4. `/inscription/code` (code PIN). Retour : 2 → 1, 4 → 3. Reprise : avant
+       le SMS, brouillon de l'appareil (`lib/signup.ts`, numéro et conditions, jamais le code) ; après,
+       étape donnée par le serveur (`signup_step`). Numéro connu : connexion habituelle, sans étapes.
+    Compte créé avant les conditions : `/connexion/conditions` (une case, un bouton), via le 403
+    `terms_required` (`gateUrl` de `lib/api.ts`).
   - **Code PIN des particuliers** : `/connexion/code` (après le SMS : compte sans code « Choisissez
     votre code » puis « Confirmez votre code » ; compte qui a déjà un code, nouvel appareil « Entrez
     votre code », et « Code oublié ? » y mène au choix d'un nouveau code ; ensuite « Entrez votre
@@ -225,7 +245,7 @@ compile_translations` ; sinon le test des traductions échoue.
   `manage.py purge_expired_tokens`. Ne jamais revenir au `Token` DRF.
 - **Code PIN des particuliers** (`accounts/pin.py` ; comptes pro et back-office inchangés) : le
   jeton d'un particulier n'ouvre rien sans le code PIN (403 `pin_required`, ou `pin_setup` juste
-  après le SMS pour un compte sans code, 10 min pour le choisir) ; le bon code ouvre une session de `PIN_SESSION_IDLE`
+  après le SMS pour un compte sans code, 30 min pour l'inscription et le choix du code) ; le bon code ouvre une session de `PIN_SESSION_IDLE`
   minutes d'inactivité (15). Vues sans code : `pin_exempt` (code PIN, déconnexion, SMS) ; vue
   publique (`AllowAny`) : traitée en visiteur. Code haché (hacheur de mots de passe de Django,
   `User.pin`), jamais en clair ni dans les journaux. 3 codes faux de suite (déverrouillage ou

@@ -74,8 +74,9 @@ export async function api<T = unknown>(path: string, options: { method?: string;
       const target = pro ? "/connexion?espace=pro" : code === "pin_blocked" ? "/connexion?raison=pin_blocked" : "/connexion";
       if (!path.startsWith("/connexion")) window.location.href = target;
     } else if (!path.startsWith("/connexion")) {
-      // Particulier : jeton valable mais session du code PIN fermée (ou code à choisir) → écran du code.
-      window.location.href = pinUrl(path + window.location.search);
+      // Particulier : jeton valable mais session du code PIN fermée (ou code à choisir), ou conditions
+      // d'utilisation à accepter → écran correspondant, puis retour à l'écran demandé.
+      window.location.href = gateUrl(code, path + window.location.search);
     }
   }
   if (!response.ok) throw new ApiError(response.status, firstMessage(data) || `Erreur ${response.status}`, code, data);
@@ -87,9 +88,16 @@ export function pinUrl(back = ""): string {
   return back && back !== "/" ? `/connexion/code?retour=${encodeURIComponent(back)}` : "/connexion/code";
 }
 
-/** Réponse « code PIN à saisir » (pin_required) ou « à choisir » (pin_setup) : le jeton reste valable. */
+/** Écran d'un 403 « à faire d'abord » : code PIN (à saisir ou à choisir) ou conditions d'utilisation. */
+export function gateUrl(code: string, back = ""): string {
+  if (code !== "terms_required") return pinUrl(back);
+  return back && back !== "/" ? `/connexion/conditions?retour=${encodeURIComponent(back)}` : "/connexion/conditions";
+}
+
+/** Réponse « code PIN à saisir » (pin_required), « à choisir » (pin_setup) ou « conditions à accepter »
+ *  (terms_required) : le jeton reste valable. */
 export function isPinGate(status: number, code: string): boolean {
-  return status === 403 && (code === "pin_required" || code === "pin_setup");
+  return status === 403 && (code === "pin_required" || code === "pin_setup" || code === "terms_required");
 }
 
 export async function apiBlobUrl(path: string): Promise<string> {
@@ -143,6 +151,10 @@ export type User = {
   language: "fr" | "ar";
   kyc_status: "none" | "verified";
   role: string;
+  /** Conditions d'utilisation en vigueur acceptées (sinon écran /connexion/conditions). */
+  terms_ok: boolean;
+  /** Vérification d'identité restée sans réponse (ANRPTS injoignable) : le profil la relance. */
+  identity_pending: boolean;
 };
 
 /** Durées de couverture proposées (mois). */
