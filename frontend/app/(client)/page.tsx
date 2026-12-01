@@ -7,6 +7,7 @@ import { InsurerLogo } from "@/components/InsurerLogo";
 import { StackedLogo, Wordmark } from "@/components/Logo";
 import { ThemeIconButton } from "@/components/ThemeChoice";
 import { VehicleIllustration } from "@/components/VehicleIllustration";
+import { AircraftIllustration } from "@/components/AircraftIllustration";
 import { Link } from "@/components/NavLink";
 import { ErrorBox, Skeleton, StatusPill } from "@/components/Shell";
 import { HomeContractsSkeleton } from "@/components/Skeletons";
@@ -39,13 +40,14 @@ function orderContracts(policies: Policy[]): Policy[] {
   return [...policies].sort((a, b) => actionRank(a) - actionRank(b) || a.ends_on.localeCompare(b.ends_on));
 }
 
-/** Carte d'un contrat voyage : avion, destination(s), dates, nombre de voyageurs, statut. */
+/** Carte d'un contrat voyage : avion (même style que la voiture d'un contrat auto), destination(s), dates,
+ *  nombre de voyageurs, statut. */
 function TripCard({ p, trip }: { p: Policy; trip: NonNullable<Policy["trip"]> }) {
   const { t, lang } = useI18n();
   return (
     <div className="card raised contract-card">
       <div className="row">
-        <span className="trip-icon" aria-hidden="true"><Icon name="plane" size={30} strokeWidth={1.8} /></span>
+        <AircraftIllustration width={76} />
         <div className="grow stack" style={{ gap: 6, minWidth: 0 }}>
           <span className="plate trip-title">{destinationsLabel(trip.destinations, lang, 1)}</span>
           <span className="contract-status"><StatusPill status={p.status} /></span>

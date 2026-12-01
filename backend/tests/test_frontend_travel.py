@@ -48,3 +48,25 @@ def test_claim_form_reminds_to_call_assistance_first():
     form = source("components", "ClaimForm.tsx")
     assert 't("claimAssistanceFirst"' in form and "<AssistanceLink" in form
     assert 'const TRAVEL_KINDS: ClaimKind[] = ["medical", "repatriation", "baggage", "delay", "theft", "other"]' in form
+
+
+def test_travel_icon_is_an_airplane_not_a_paper_plane():
+    icons = (FRONTEND / "components" / "Icon.tsx").read_text(encoding="utf-8")
+    plane = icons.split('  plane: "', 1)[1].split('"', 1)[0]
+    assert plane != "M2 13l20-7-7 16-3-7z"  # l'ancien avion en papier (« envoyer »)
+    assert plane.startswith("M12 2.5") and "Avion de ligne vu de dessus" in icons
+
+
+
+def test_trip_card_shows_an_aircraft_in_the_style_of_the_car():
+    """Carrousel de l'accueil : avion gris métallisé comme la voiture d'un contrat auto ; tuile « Voyage » : icône."""
+    home = (FRONTEND / "app" / "(client)" / "page.tsx").read_text(encoding="utf-8")
+    trip_card = home.split("function TripCard", 1)[1].split("function ContractCard", 1)[0]
+    assert "<AircraftIllustration width={76} />" in trip_card
+    assert "<VehicleIllustration type={p.body_type} width={76} />" in home  # même largeur que la voiture
+    aircraft = (FRONTEND / "components" / "AircraftIllustration.tsx").read_text(encoding="utf-8")
+    vehicle = (FRONTEND / "components" / "VehicleIllustration.tsx").read_text(encoding="utf-8")
+    assert 'viewBox="0 0 240 112"' in aircraft and 'const OUTLINE = "#2e363b";' in aircraft
+    for stop in ('stopColor="#f2f4f5"', 'stopColor="#9aa3a9"', 'stopColor="#52606a"'):  # même métal, mêmes vitres
+        assert stop in aircraft and stop in vehicle
+    assert '{ key: "travel", icon: "plane", href: "/voyage" }' in home  # tuile : l'icône au trait

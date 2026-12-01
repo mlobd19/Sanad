@@ -151,7 +151,9 @@ compile_translations` ; sinon le test des traductions échoue.
     `pin_required` / `pin_setup` → écran du code (`pinUrl`, retour à l'écran demandé) ; 401
     `pin_blocked` → `/connexion?raison=pin_blocked`.
   - Illustration du véhicule : `VehicleIllustration.tsx` (7 silhouettes originales,
-    toujours gris métallisé, aucun logo de constructeur) ; type de carrosserie
+    toujours gris métallisé, aucun logo de constructeur) ; contrat voyage dans le carrousel de l'accueil :
+    `AircraftIllustration.tsx`, avion de ligne de profil dans le même style (même repère, même métal,
+    aucune compagnie ni livrée) ; ailleurs, l'icône au trait `plane` (avion vu de dessus) ; type de carrosserie
     déduit de « marque et modèle » côté backend (`policies/body_types.py`,
     champ `body_type` de l'API), sans aucun champ de plus dans le formulaire.
   - Composants partagés : `components/Shell.tsx` (TopBar, Stepper, BottomNav…),
