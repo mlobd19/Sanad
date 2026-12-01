@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { ThemeChoicePicker } from "@/components/ThemeChoice";
 import { Link } from "@/components/NavLink";
+import { HouwiyetiMark } from "@/components/HouwiyetiMark";
 import { ProfileSkeleton } from "@/components/Skeletons";
 import { api, ApiError, type User } from "@/lib/api";
 import { displayName, formatPhone } from "@/lib/format";
@@ -140,7 +141,7 @@ export default function ProfilePage() {
         </div>
         {!verified && (
           <button className="btn primary block" disabled={checking}>
-            {checking ? <span className="spinner sm" aria-hidden="true" /> : <Icon name="shield" size={20} strokeWidth={2} />}
+            {checking ? <span className="spinner sm" aria-hidden="true" /> : <HouwiyetiMark />}
             {checking ? t("idChecking") : t("idCheck")}
           </button>
         )}

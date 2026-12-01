@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/Icon";
 import { useNav } from "@/components/NavLink";
+import { HouwiyetiMark } from "@/components/HouwiyetiMark";
 import { api, ApiError } from "@/lib/api";
 import { useI18n, type Key } from "@/lib/i18n";
 
@@ -94,7 +95,7 @@ export default function SignupIdentityPage() {
           </div>
           {!canContinue && (
             <button className="btn primary block tall" disabled={busy || nni.length !== 10}>
-              {busy ? <span className="spinner sm" aria-hidden="true" /> : <Icon name="shield" size={20} strokeWidth={2} />}
+              {busy ? <span className="spinner sm" aria-hidden="true" /> : <HouwiyetiMark />}
               {busy ? t("idChecking") : t("idCheck")}
             </button>
           )}

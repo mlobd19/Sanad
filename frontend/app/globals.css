@@ -595,3 +595,7 @@ html[dir="rtl"]::view-transition-new(.nav-back) { --nav-from: var(--nav-shift); 
   .signup-steps > li { padding-bottom: 10px; }
   .signup-body { padding-top: 10px; }
 }
+
+/* Logo Houwiyeti des boutons « Vérifier avec Houwiyeti » : cercle (fichier officiel carré), liseré de la
+   couleur du texte du bouton (blanc en clair, foncé en sombre). */
+.houwiyeti-mark { width: 36px; height: 36px; margin-block: -4px; border-radius: 50%; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 2px var(--on-green); }

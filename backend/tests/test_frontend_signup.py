@@ -79,3 +79,15 @@ def test_old_accounts_accept_the_terms_at_next_login():
     api = source("lib", "api.ts")
     assert 'code === "terms_required"' in api and "/connexion/conditions" in api
     assert 'api("auth/terms", { body: { version: TERMS_VERSION } })' in source("app", "connexion", "conditions", "page.tsx")
+
+
+def test_identity_buttons_say_verify_with_houwiyeti_with_the_official_logo():
+    i18n = source("lib", "i18n.tsx")
+    assert 'idCheck: "Vérifier avec Houwiyeti",' in i18n and 'idCheck: "التحقق عبر «هويتي»",' in i18n
+    for page in (("app", "(client)", "profil", "page.tsx"), ("app", "inscription", "identite", "page.tsx"),
+                 ("app", "(client)", "paiement", "[policyId]", "page.tsx")):
+        assert "<HouwiyetiMark />" in source(*page), page
+    mark = source("components", "HouwiyetiMark.tsx")
+    assert 'src="/partners/houwiyeti.png"' in mark and "onError={() => setMissing(true)}" in mark  # sinon bouclier
+    gitignore = (FRONTEND.parent / ".gitignore").read_text()
+    assert "frontend/public/partners/*" in gitignore  # fichier officiel hors du dépôt, comme backend/logos

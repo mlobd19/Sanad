@@ -339,6 +339,10 @@ compile_translations` ; sinon le test des traductions échoue.
 - **Logos des compagnies** : uniquement les fichiers officiels fournis par les
   compagnies, déposés dans `backend/logos/` (hors dépôt git). Ne jamais
   télécharger, recréer ni dessiner un logo de compagnie.
+- **Logo Houwiyeti** (boutons « Vérifier avec Houwiyeti » : Profil, inscription étape 3, paiement) :
+  fichier officiel `frontend/public/partners/houwiyeti.png` (hors dépôt git, `LISEZMOI.md`),
+  `components/HouwiyetiMark.tsx`, découpé en cercle ; sans fichier, un bouclier. Même règle : jamais
+  téléchargé, recréé ni dessiné.
 - Aucun partenariat signé à ce stade : ne pas publier ces noms hors démo.
 
 ## Design

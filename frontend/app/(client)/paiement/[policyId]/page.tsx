@@ -8,6 +8,7 @@ import { DURATION_LABEL } from "@/components/DurationPicker";
 import { Icon } from "@/components/Icon";
 import { Link, useNav } from "@/components/NavLink";
 import { ErrorBox } from "@/components/Shell";
+import { HouwiyetiMark } from "@/components/HouwiyetiMark";
 import { PaymentSkeleton } from "@/components/Skeletons";
 import { PhoneInput } from "@/components/PhoneInput";
 import { TripSummary } from "@/components/Travel";
@@ -162,7 +163,7 @@ export default function PaymentPage() {
                   style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
                   <span>{t("kycBeforePay")}</span>
                   <Link className="btn primary block" href={`/profil?retour=/paiement/${policyId}`}>
-                    <Icon name="shield" size={20} strokeWidth={2} />
+                    <HouwiyetiMark />
                     {t("idCheck")}
                   </Link>
                 </div>
