@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts import selfie
 from apps.accounts.models import normalize_phone
 from apps.audit.models import record
 from apps.policies.models import Order, Policy
@@ -31,6 +32,9 @@ def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: 
     # Les commandes d'entreprise passent par initiate_order_payment (entreprise vérifiée NIF + RC).
     if customer.kyc_status != customer.KycStatus.VERIFIED:
         raise ValidationError("Vérifiez votre identité avant de payer.", code="kyc_required")
+    # Puis un selfie envoyé (contrôlé ensuite par l'équipe, sans faire attendre le client).
+    if selfie.needed(customer):
+        raise ValidationError("Prenez un selfie avant de payer.", code="selfie_required")
     _check_ceiling(policy.premium)
     try:
         provider = get_provider(provider_name)

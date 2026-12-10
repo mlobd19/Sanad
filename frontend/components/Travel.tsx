@@ -17,7 +17,7 @@ const ERROR_CODES = [
   "invalid_destination", "missing_destination", "too_many_destinations", "invalid_departure", "invalid_return",
   "departure_past", "return_before_departure", "too_long", "locked", "too_many_travelers", "already_added",
   "invalid_passport", "invalid_birth_date", "name_required", "not_found", "unavailable", "invalid_nni",
-  "traveler_overlap", "no_travelers", "quote_outdated",
+  "traveler_overlap", "no_travelers", "quote_outdated", "kyc_required", "company_unverified",
 ];
 
 /** Message d'erreur traduit (code renvoyé par l'API), sinon le message du serveur. */

@@ -38,6 +38,21 @@ TEMPLATES = {
         "fr": "Un voyageur est déjà assuré sur ces dates : contrat voyage non émis. Vous êtes remboursé de {amount} MRU.",
         "ar": "أحد المسافرين مؤمَّن بالفعل في هذه التواريخ: لم يصدر عقد السفر. سيتم رد مبلغ {amount} أوقية.",
     },
+    # Selfie de contrôle de l'identité (accounts/selfie.py).
+    "selfie_retake": {
+        "fr": "{platform} : votre selfie n'a pas pu être contrôlé. Prenez-en un nouveau dans votre profil avant "
+              "votre prochain paiement.",
+        "ar": "{platform}: تعذّر التحقق من صورتك الذاتية. التقط صورة جديدة من ملفك الشخصي قبل الدفع القادم.",
+    },
+    "identity_rejected": {
+        "fr": "{platform} : votre identité n'a pas pu être confirmée. Votre compte et vos contrats sont annulés. "
+              "Contactez l'assistance {platform}.",
+        "ar": "{platform}: تعذّر تأكيد هويتك. تم إلغاء حسابك وعقودك. اتصل بمساعدة {platform}.",
+    },
+    "policy_refused_identity": {
+        "fr": "Identité non confirmée : contrat non émis. Vous êtes remboursé de {amount} MRU.",
+        "ar": "لم يتم تأكيد الهوية: لم يصدر العقد. سيتم رد مبلغ {amount} أوقية.",
+    },
     "policy_refused": {
         "fr": "L'assureur n'a pas pu valider votre demande. Vous êtes remboursé de {amount} MRU.",
         "ar": "لم تتمكن شركة التأمين من قبول طلبك. سيتم رد مبلغ {amount} أوقية.",

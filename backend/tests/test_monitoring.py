@@ -166,3 +166,21 @@ def test_health_503_when_database_unreachable(monkeypatch):
 
 def test_health_is_exempt_from_https_redirect(settings):
     assert r"^api/health$" in settings.SECURE_REDIRECT_EXEMPT
+
+
+# --- Consultations de NNI de voyageurs ------------------------------------------------------------------
+
+def test_team_is_alerted_once_when_an_account_looks_up_many_travelers(settings):
+    from apps.accounts.models import IdentityCheck
+    from apps.backoffice.monitoring import collect_alerts
+
+    settings.TRAVELER_CHECK_ALERT = 3
+    user = User.objects.create_user("+22236000220", kyc_status=User.KycStatus.VERIFIED)
+    for i in range(4):  # 4 NNI différents en 24 h : au-delà du seuil
+        IdentityCheck.objects.create(user=user, purpose=IdentityCheck.Purpose.TRAVELER, provider="simulated",
+                                     nni=f"23456789{i:02d}", outcome="valid")
+    now = timezone.now() + timedelta(minutes=1)
+    lines = [line for line in collect_alerts(now) if "voyageurs" in line]
+    assert len(lines) == 1 and f"#{user.pk}" in lines[0] and "36000220" not in lines[0]  # numéro masqué
+    # Passage suivant : déjà signalé, rien de nouveau.
+    assert not [line for line in collect_alerts(now + timedelta(minutes=15)) if "voyageurs" in line]

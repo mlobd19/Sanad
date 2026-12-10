@@ -1374,3 +1374,96 @@ msgstr "تسجيل قيد الإنجاز"
 
 msgid "NNI déjà associé à un autre compte"
 msgstr "الرقم الوطني مرتبط بحساب آخر"
+
+msgid "Comparer au visage de la photo d'identité de l'ANRPTS"
+msgstr "قارن بوجه صورة الهوية لدى الوكالة الوطنية لسجل السكان"
+
+msgid "Confirmer l'usurpation"
+msgstr "تأكيد انتحال الهوية"
+
+msgid "Contrôle du selfie"
+msgstr "التحقق من الصورة الذاتية"
+
+msgid "Contrôle du selfie par l'équipe"
+msgstr "تحقق الفريق من الصورة الذاتية"
+
+msgid "Demander un nouveau selfie"
+msgstr "طلب صورة ذاتية جديدة"
+
+msgid "Identité usurpée"
+msgstr "هوية منتحلة"
+
+msgid "Identité usurpée…"
+msgstr "هوية منتحلة…"
+
+msgid "L'ANRPTS n'a pas fourni de photo : comparaison impossible pour le moment."
+msgstr "لم تُرسل الوكالة الوطنية لسجل السكان صورة: المقارنة غير ممكنة حاليا."
+
+msgid "Le visage du selfie est-il celui de la photo d'identité de l'ANRPTS ?"
+msgstr "هل وجه الصورة الذاتية هو نفسه في صورة الهوية لدى الوكالة الوطنية لسجل السكان؟"
+
+msgid "Le visage n'est pas celui de la photo d'identité : les contrats payés sont refusés et remboursés, les contrats actifs résiliés (attestations révoquées), le compte est désactivé et le NNI libéré pour son vrai titulaire. Le client reçoit un SMS."
+msgstr "الوجه ليس وجه صورة الهوية: تُرفض العقود المدفوعة ويُرد مبلغها، وتُفسخ العقود السارية (تُلغى الشهادات)، ويُعطَّل الحساب ويُحرَّر الرقم الوطني لصاحبه الحقيقي. يتلقى العميل رسالة نصية."
+
+msgid "Motif (obligatoire, gardé au journal)"
+msgstr "السبب (إلزامي، يُحفظ في السجل)"
+
+msgid "Nouveau selfie demandé"
+msgstr "طُلبت صورة ذاتية جديدة"
+
+msgid "Nouveau selfie demandé."
+msgstr "طُلبت صورة ذاتية جديدة."
+
+msgid "Nouveau selfie…"
+msgstr "صورة ذاتية جديدة…"
+
+msgid "Photo de l’ANRPTS indisponible"
+msgstr "صورة الوكالة الوطنية لسجل السكان غير متاحة"
+
+msgid "Photo d’identité (ANRPTS)"
+msgstr "صورة الهوية (الوكالة الوطنية لسجل السكان)"
+
+msgid "Photo inexploitable (floue, sombre, visage caché) : le client reçoit un SMS et doit prendre un nouveau selfie avant son prochain paiement. Ses contrats ne changent pas."
+msgstr "صورة غير صالحة (ضبابية، مظلمة، وجه مخفي): يتلقى العميل رسالة نصية ويجب أن يلتقط صورة ذاتية جديدة قبل الدفع القادم. لا تتغير عقوده."
+
+msgid "Refusé : identité usurpée"
+msgstr "مرفوض: هوية منتحلة"
+
+msgid "Selfie du client"
+msgstr "الصورة الذاتية للعميل"
+
+msgid "Selfie validé."
+msgstr "تم قبول الصورة الذاتية."
+
+msgid "Selfies à contrôler"
+msgstr "صور ذاتية للتحقق"
+
+msgid "Usurpation confirmée : compte désactivé."
+msgstr "تأكد انتحال الهوية: تم تعطيل الحساب."
+
+msgid "Validé"
+msgstr "مقبول"
+
+msgid "contrôlé le"
+msgstr "تاريخ التحقق"
+
+msgid "contrôlé par"
+msgstr "تحقق منه"
+
+msgid "envoyé le"
+msgstr "تاريخ الإرسال"
+
+msgid "motif"
+msgstr "السبب"
+
+msgid "selfie"
+msgstr "صورة ذاتية"
+
+msgid "selfie d'identité"
+msgstr "صورة ذاتية للهوية"
+
+msgid "selfies d'identité"
+msgstr "صور ذاتية للهوية"
+
+msgid "À contrôler"
+msgstr "للتحقق"

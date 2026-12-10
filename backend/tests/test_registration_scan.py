@@ -68,8 +68,8 @@ def test_scan_prefills_vehicle_fields(customer_client, claude, settings):
     sent = Image.open(io.BytesIO(base64.b64decode(image["source"]["data"])))
     assert max(sent.size) <= registration_scan.MAX_SIDE
 
-    # Rien n'est conservé : aucun fichier écrit, l'audit ne garde que les champs trouvés.
-    assert not any(settings.MEDIA_ROOT.rglob("*.*"))
+    # Rien n'est conservé : aucun fichier écrit (hors selfie du client de test), l'audit ne garde que les champs.
+    assert not [f for f in settings.MEDIA_ROOT.rglob("*.*") if "selfies" not in f.parts]
     event = AuditEvent.objects.get(action="vehicle.registration_scanned")
     assert event.data == {"found": ["fiscal_power", "make", "reference"]}
 

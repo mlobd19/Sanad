@@ -8,6 +8,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .storage import PrivateStorage
+
 
 PHONE_RE = re.compile(r"^\+222\d{8}$")
 
@@ -119,11 +121,12 @@ class User(AbstractBaseUser, PermissionsMixin):
                 name="unique_phone_personal_account",
                 violation_error_message="Un compte existe déjà avec ce numéro.",
             ),
-            # Un NNI n'appartient qu'à un seul compte particulier (les voyageurs d'un contrat voyage ne sont
-            # pas des comptes : un parent peut assurer son enfant).
+            # Un NNI vérifié n'appartient qu'à un seul compte particulier (les voyageurs d'un contrat voyage ne
+            # sont pas des comptes : un parent peut assurer son enfant). Un NNI seulement saisi ne réserve rien :
+            # sinon n'importe qui bloquerait le vrai titulaire en saisissant son NNI le premier.
             models.UniqueConstraint(
                 fields=["nni"],
-                condition=models.Q(role="customer") & ~models.Q(nni=""),
+                condition=models.Q(role="customer", kyc_status="verified") & ~models.Q(nni=""),
                 name="unique_nni_customer_account",
                 violation_error_message="Ce NNI est déjà associé à un compte.",
             ),
@@ -200,6 +203,7 @@ class IdentityCheck(models.Model):
     class Purpose(models.TextChoices):
         PROFILE = "profile", _("Profil du compte")
         TRAVELER = "traveler", _("Voyageur d'un contrat voyage")
+        REVIEW = "review", _("Contrôle du selfie par l'équipe")
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="identity_checks", verbose_name=_("compte"))
     purpose = models.CharField(max_length=10, choices=Purpose.choices, default=Purpose.PROFILE, verbose_name=_("objet"))
@@ -258,3 +262,41 @@ class TotpDevice(models.Model):
     class Meta:
         verbose_name = _("application d'authentification")
         verbose_name_plural = _("applications d'authentification")
+
+
+def selfie_upload_path(instance, filename):
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    return f"selfies/{instance.user_id}/{uuid.uuid4().hex}.{ext}"
+
+
+class IdentitySelfie(models.Model):
+    """Selfie d'un particulier, pris après la vérification de son eID (accounts/selfie.py).
+
+    Le client paie sans attendre ; l'équipe compare ensuite, au back-office, le visage à la photo d'identité
+    renvoyée par l'ANRPTS. Stockage privé, jamais d'URL publique ; chaque consultation est journalisée.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("À contrôler")
+        APPROVED = "approved", _("Validé")
+        RETAKE = "retake", _("Nouveau selfie demandé")
+        REJECTED = "rejected", _("Refusé : identité usurpée")
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="selfies", verbose_name=_("compte"))
+    nni = models.CharField(_("NNI"), max_length=20)  # NNI vérifié au moment du selfie
+    photo = models.FileField(upload_to=selfie_upload_path, storage=PrivateStorage(), verbose_name=_("selfie"))
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True,
+                              verbose_name=_("statut"))
+    reason = models.CharField(max_length=255, blank=True, verbose_name=_("motif"))
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                    verbose_name=_("contrôlé par"))
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("contrôlé le"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("envoyé le"))
+
+    class Meta:
+        verbose_name = _("selfie d'identité")
+        verbose_name_plural = _("selfies d'identité")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user} · {self.get_status_display()}"

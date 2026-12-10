@@ -12,7 +12,7 @@ import { HouwiyetiMark } from "@/components/HouwiyetiMark";
 import { PaymentSkeleton } from "@/components/Skeletons";
 import { PhoneInput } from "@/components/PhoneInput";
 import { TripSummary } from "@/components/Travel";
-import { api, ApiError, type PaymentStart, type Policy, type Provider } from "@/lib/api";
+import { api, ApiError, selfieSent, type PaymentStart, type Policy, type Provider } from "@/lib/api";
 import { cache } from "@/lib/cache";
 import { date, formatPhone, formatPlate, localPhone, money } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -25,6 +25,8 @@ export default function PaymentPage() {
   const { policyId } = useParams<{ policyId: string }>();
   const { user } = useSpace("customer");
   const [kycNeeded, setKycNeeded] = useState(false);
+  // Identité vérifiée mais selfie de contrôle pas encore pris : à faire avant de payer (profil).
+  const [selfieNeeded, setSelfieNeeded] = useState(false);
   // Contrat et moyens de paiement déjà connus (lib/cache.ts) : affichés tout de suite, puis actualisés.
   const [policy, setPolicy] = useState<Policy | null>(() => cachedPolicy(policyId));
   const [providers, setProviders] = useState<Provider[]>(() => cache.get<Provider[]>("payments/providers") ?? []);
@@ -41,6 +43,7 @@ export default function PaymentPage() {
     if (!user) return;
     setPayer(localPhone(user.phone));
     setKycNeeded(user.kyc_status !== "verified");
+    setSelfieNeeded(user.kyc_status === "verified" && !selfieSent(user));
     Promise.all([api<Policy>(`policies/${policyId}`), api<Provider[]>("payments/providers")])
       .then(([p, list]) => {
         cache.set(`policies/${policyId}`, p);
@@ -77,6 +80,7 @@ export default function PaymentPage() {
       timer.current = setInterval(() => poll().catch(() => undefined), 3000);
     } catch (err) {
       if (err instanceof ApiError && err.code === "kyc_required") setKycNeeded(true);
+      else if (err instanceof ApiError && err.code === "selfie_required") setSelfieNeeded(true);
       else setError(err instanceof ApiError ? err.message : t("error"));
     } finally {
       setBusy(false);
@@ -168,6 +172,16 @@ export default function PaymentPage() {
                   </Link>
                 </div>
               )}
+              {!kycNeeded && selfieNeeded && (
+                <div className="banner sand" role="alert"
+                  style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
+                  <span>{t("selfieBeforePay")}</span>
+                  <Link className="btn primary block" href={`/profil?retour=/paiement/${policyId}`}>
+                    <Icon name="camera" size={20} strokeWidth={2} />
+                    {t("selfieTake")}
+                  </Link>
+                </div>
+              )}
               <section className="stack">
                 <h2 className="eyebrow">{t("method")}</h2>
                 <div className="stack" role="radiogroup" aria-label={t("method")}>
@@ -208,7 +222,7 @@ export default function PaymentPage() {
               <button type="button" className="btn link" onClick={changeMethod}>{t("changeMethod")}</button>
             </>
           ) : (
-            <button type="button" className="btn primary block tall" onClick={pay} disabled={busy || !provider || kycNeeded}>
+            <button type="button" className="btn primary block tall" onClick={pay} disabled={busy || !provider || kycNeeded || selfieNeeded}>
               {t("pay", { amount: money(policy.premium, lang) })}
             </button>
           )}

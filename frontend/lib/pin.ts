@@ -28,5 +28,5 @@ export type PinStatus = {
   full_name_ar: string;
   phone_end: string;
   /** Inscription en cours (« identity » ou « pin ») : l'écran du code renvoie vers ses étapes. */
-  signup_step: "identity" | "pin" | null;
+  signup_step: "identity" | "selfie" | "pin" | null;
 };

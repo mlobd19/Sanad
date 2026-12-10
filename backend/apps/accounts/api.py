@@ -1,15 +1,16 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.models import record
 
-from . import pin, services, terms
+from . import pin, selfie, services, terms
 from .models import IdentityCheck, User
 from .services import LoginError, OtpError, OtpRateLimited, request_otp, verify_otp
-from .tokens import issue_token, revoke_others
+from .tokens import PinRequired, issue_token, revoke_others
 
 
 
@@ -17,7 +18,7 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "phone", "email", "full_name", "full_name_ar", "nni", "language", "kyc_status", "role",
-                  "terms_ok", "identity_pending"]
+                  "terms_ok", "identity_pending", "selfie_status"]
         # Le nom d'un particulier vient de l'ANRPTS (eID) : seuls le NNI et la langue se modifient.
         read_only_fields = ["id", "phone", "email", "full_name", "full_name_ar", "kyc_status", "role"]
         # Unicité du NNI vérifiée par services.update_profile (message neutre, journal), pas par DRF.
@@ -27,12 +28,17 @@ class UserSerializer(serializers.ModelSerializer):
     # Conditions en vigueur acceptées ; vérification d'identité restée sans réponse (relancée par le profil).
     terms_ok = serializers.SerializerMethodField()
     identity_pending = serializers.SerializerMethodField()
+    # Selfie de contrôle (accounts/selfie.py) : missing, pending, approved, retake ou rejected.
+    selfie_status = serializers.SerializerMethodField()
 
     def get_terms_ok(self, user) -> bool:
         return not terms.needs_acceptance(user)
 
     def get_identity_pending(self, user) -> bool:
         return services.identity_pending(user)
+
+    def get_selfie_status(self, user) -> str:
+        return selfie.status(user)
 
 
 class CustomerOnly:
@@ -159,6 +165,13 @@ class PasswordResetView(APIView):
 
 
 class MeView(APIView):
+    # Changement de NNI limité par compte : la réponse « nni_taken » dit si un NNI est déjà vérifié sur Sanad.
+    throttle_scope = "nni"
+
+    def get_throttles(self):
+        changes_nni = self.request.method == "PATCH" and "nni" in self.request.data
+        return super().get_throttles() if changes_nni else []
+
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
@@ -198,6 +211,26 @@ class IdentityCheckView(CustomerOnly, APIView):
             return Response({"detail": "Service indisponible, réessayez dans quelques minutes.",
                              "code": "unavailable"}, status=503)
         return Response({"outcome": self.PUBLIC_OUTCOMES[outcome], "user": UserSerializer(request.user).data})
+
+
+class SelfieView(CustomerOnly, APIView):
+    """POST (multipart, champ « photo ») : selfie pris après la vérification de l'eID. Le client paie sans attendre ;
+    l'équipe le compare ensuite à la photo d'identité de l'ANRPTS (back-office)."""
+
+    parser_classes = [MultiPartParser]
+    throttle_scope = "selfie"
+    pin_exempt = True  # aussi pendant l'inscription, avant le choix du code PIN (vérifié ci-dessous)
+
+    def post(self, request):
+        current = pin.state(request.auth)
+        during_signup = current == "setup" and services.signup_step(request.user) == "selfie"
+        if current != "open" and not during_signup:
+            raise PinRequired("pin_setup" if current == "setup" else "pin_required")
+        try:
+            selfie.submit(request.user, request.FILES.get("photo"))
+        except DjangoValidationError as exc:
+            return error(exc)
+        return Response({"user": UserSerializer(request.user).data}, status=201)
 
 
 class LogoutView(APIView):
@@ -300,7 +333,8 @@ class SignupView(CustomerOnly, APIView):
     def get(self, request):
         user = request.user
         return Response({"step": services.signup_step(user), "nni": user.nni, "kyc_status": user.kyc_status,
-                         "full_name": user.full_name, "full_name_ar": user.full_name_ar})
+                         "full_name": user.full_name, "full_name_ar": user.full_name_ar,
+                         "selfie_status": selfie.status(user)})
 
 
 class SignupIdentityView(CustomerOnly, APIView):

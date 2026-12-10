@@ -902,9 +902,11 @@ function MissionsTab({ verified, onDeclare }: { verified: boolean; onDeclare: (p
             <section className="card">
               <h3 className="card-title">{t("travelersTitle")}</h3>
               <p className="small ink2" style={{ margin: 0 }}><TripSummary trip={state.trip} /></p>
-              <p className="note" style={{ margin: 0 }}>{t("employeesNoAccount")}</p>
-              <TravelersEditor base="company/" trip={state.trip} max={50}
-                onChange={(trip) => setState({ step: "travelers", trip })} />
+              <p className="note" style={{ margin: 0 }}>{t(verified ? "employeesNoAccount" : "travelersAfterCompanyCheck")}</p>
+              {verified && (
+                <TravelersEditor base="company/" trip={state.trip} max={50}
+                  onChange={(trip) => setState({ step: "travelers", trip })} />
+              )}
               <button type="button" className="btn primary block tall" disabled={!state.trip.travelers.length}
                 onClick={() => showOffers(state.trip)}>
                 {t("seeOffers")}

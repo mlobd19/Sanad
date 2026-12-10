@@ -335,3 +335,44 @@ def test_verified_nni_is_read_only_in_backoffice(customer_client):
     verify(customer_client)
     customer.refresh_from_db()
     assert "nni" in user_admin.get_readonly_fields(request, customer)  # même pour un superutilisateur
+
+
+# --- Un NNI n'est réservé qu'une fois vérifié ----------------------------------------------------------------
+
+def test_typed_nni_does_not_block_its_owner_from_the_profile(customer_client):
+    squatter = User.objects.create_user("+22236000210", nni="4567890123")  # saisi, jamais vérifié
+    set_nni(customer_client, "4567890123")
+    assert verify(customer_client).data["outcome"] == "verified"
+    squatter.refresh_from_db()
+    assert squatter.nni == ""
+    assert AuditEvent.objects.filter(action="kyc.nni_released", object_id=str(squatter.pk)).exists()
+
+
+def test_nni_verified_elsewhere_in_between_is_removed_and_refused(customer_client):
+    set_nni(customer_client, "4567890123")
+    User.objects.create_user("+22236000211", nni="4567890123", kyc_status=User.KycStatus.VERIFIED)
+    resp = verify(customer_client)
+    assert resp.status_code == 400 and resp.data["code"] == "nni_taken"
+    assert "36000211" not in str(resp.data)
+    user = me(customer_client)
+    assert user.nni == "" and user.kyc_status == User.KycStatus.NONE  # à corriger
+
+
+def test_nni_changes_are_limited_per_account(demo):
+    """Le refus « nni_taken » dit si un NNI est vérifié sur Sanad : les changements de NNI sont limités
+    (NNI_CHANGE_RATE, 20 par heure), pas le choix de la langue."""
+    from apps.accounts.api import MeView
+
+    cache.clear()
+    view = MeView.as_view(throttle_classes=[ScopedRateThrottle])  # les tests désactivent les limites
+    user = User.objects.create_user("+22236000212")
+
+    def patch(data):
+        request = APIRequestFactory().patch("/api/me", data, format="json")
+        force_authenticate(request, user=user)
+        return view(request).status_code
+
+    assert [patch({"nni": f"45678901{i:02d}"}) for i in range(20)] == [200] * 20
+    assert patch({"nni": "4567890199"}) == 429
+    assert patch({"language": "ar"}) == 200
+    cache.clear()

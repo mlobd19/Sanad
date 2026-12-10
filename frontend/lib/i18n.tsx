@@ -233,6 +233,15 @@ const fr = {
   privacyH5: "Vos droits",
   privacyP5: "Vous pouvez demander l'accès à vos données, leur correction ou la fermeture de votre compte en contactant l'assistance Sanad.",
   kycBeforePay: "Avant de payer, vérifiez votre identité avec votre NNI, en une minute.",
+  kycBeforeTravelers: "Avant d'ajouter des voyageurs, vérifiez votre identité avec votre NNI, en une minute.",
+  selfieTake: "Prendre un selfie",
+  selfieSending: "Envoi du selfie",
+  selfieWhy: "Dernière étape : un selfie, visage bien visible. L'équipe Sanad le compare à la photo de votre identité numérique ; vous n'avez pas à attendre pour payer.",
+  selfieSent: "Selfie envoyé. Vous pouvez payer vos contrats.",
+  selfieRetake: "L'équipe Sanad n'a pas pu contrôler votre selfie. Prenez-en un nouveau, visage bien éclairé.",
+  selfieInvalid: "Photo non reconnue. Reprenez le selfie avec l'appareil photo.",
+  selfieBeforePay: "Avant de payer, prenez un selfie : l'équipe Sanad le compare à la photo de votre identité numérique.",
+  kycBeforeSelfie: "Vérifiez d'abord votre identité avec votre NNI.",
   // Divers
   loading: "Chargement…",
   error: "Une erreur est survenue.",
@@ -583,6 +592,7 @@ const fr = {
   newMission: "Nouvelle mission",
   noMissions: "Aucune mission assurée pour le moment.",
   employeesNoAccount: "Les salariés n'ont pas besoin de compte Sanad : leur NNI et leur passeport suffisent.",
+  travelersAfterCompanyCheck: "Les voyageurs s'ajoutent une fois votre entreprise vérifiée (NIF et RC).",
   colCover: "Véhicule ou voyage",
   passportShort: "Passeport {passport}",
   bornOn: "Naissance : {date}",
@@ -608,6 +618,8 @@ const fr = {
   travelErr_traveler_overlap: "Un voyageur est déjà couvert par un autre contrat voyage sur ces dates.",
   travelErr_no_travelers: "Ajoutez au moins un voyageur.",
   travelErr_quote_outdated: "Les voyageurs ont changé : relancez la comparaison.",
+  travelErr_kyc_required: "Vérifiez votre identité avant d'ajouter des voyageurs.",
+  travelErr_company_unverified: "Votre entreprise doit être vérifiée (NIF et RC) avant d'ajouter des voyageurs.",
 };
 
 export type Key = keyof typeof fr;
@@ -830,6 +842,15 @@ const ar: Record<Key, string> = {
   privacyH5: "حقوقك",
   privacyP5: "يمكنك طلب الاطلاع على بياناتك أو تصحيحها أو إغلاق حسابك بالاتصال بدعم سند.",
   kycBeforePay: "قبل الدفع، تحقق من هويتك برقمك الوطني، في دقيقة واحدة.",
+  kycBeforeTravelers: "قبل إضافة المسافرين، تحقق من هويتك برقمك الوطني، في دقيقة واحدة.",
+  selfieTake: "التقاط صورة ذاتية",
+  selfieSending: "جارٍ إرسال الصورة الذاتية",
+  selfieWhy: "الخطوة الأخيرة: صورة ذاتية يظهر فيها وجهك بوضوح. يقارنها فريق سند بصورة هويتك الرقمية؛ لا داعي للانتظار من أجل الدفع.",
+  selfieSent: "تم إرسال الصورة الذاتية. يمكنك دفع عقودك.",
+  selfieRetake: "لم يتمكن فريق سند من التحقق من صورتك الذاتية. التقط صورة جديدة بإضاءة جيدة للوجه.",
+  selfieInvalid: "لم يتم التعرف على الصورة. أعد التقاط الصورة الذاتية بالكاميرا.",
+  selfieBeforePay: "قبل الدفع، التقط صورة ذاتية: يقارنها فريق سند بصورة هويتك الرقمية.",
+  kycBeforeSelfie: "تحقق أولا من هويتك برقمك الوطني.",
   loading: "جار التحميل…",
   error: "حدث خطأ.",
   fieldRequired: "هذا الحقل مطلوب.",
@@ -1175,6 +1196,7 @@ const ar: Record<Key, string> = {
   newMission: "مهمة جديدة",
   noMissions: "لا توجد مهمات مؤمَّنة حاليًا.",
   employeesNoAccount: "لا يحتاج الموظفون إلى حساب في سند: يكفي رقمهم الوطني وجواز سفرهم.",
+  travelersAfterCompanyCheck: "تتم إضافة المسافرين بعد التحقق من مؤسستكم (الرقم الضريبي والسجل التجاري).",
   colCover: "المركبة أو الرحلة",
   passportShort: "جواز السفر {passport}",
   bornOn: "الميلاد: {date}",
@@ -1200,6 +1222,8 @@ const ar: Record<Key, string> = {
   travelErr_traveler_overlap: "أحد المسافرين مغطى بالفعل بعقد سفر آخر في هذه التواريخ.",
   travelErr_no_travelers: "أضف مسافرًا واحدًا على الأقل.",
   travelErr_quote_outdated: "تغيّر المسافرون: أعد المقارنة.",
+  travelErr_kyc_required: "تحقق من هويتك قبل إضافة المسافرين.",
+  travelErr_company_unverified: "يجب التحقق من مؤسستكم (الرقم الضريبي والسجل التجاري) قبل إضافة المسافرين.",
 };
 
 const dictionaries: Record<Lang, Record<Key, string>> = { fr, ar };

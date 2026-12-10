@@ -15,9 +15,10 @@ export const SIGNUP_STEPS = [
   { path: "/inscription/code", key: "signupStepPin" },
 ] as const;
 
-/** Écran d'une étape donnée par le serveur (« identity » ou « pin »). */
+/** Écran d'une étape donnée par le serveur (« identity » ou « selfie » : étape 3, NNI puis selfie ; « pin »). */
 export function signupPath(step: string | null | undefined): string | null {
-  return step === "identity" ? "/inscription/identite" : step === "pin" ? "/inscription/code" : null;
+  if (step === "identity" || step === "selfie") return "/inscription/identite";
+  return step === "pin" ? "/inscription/code" : null;
 }
 
 export function readDraft(): SignupDraft | null {

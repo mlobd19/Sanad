@@ -112,7 +112,7 @@ def test_old_account_accepts_the_terms_at_next_login(demo):
 def test_valid_eid_welcomes_with_the_official_name(demo):
     client, _ = sms_signup()
     resp = identity_step(client, "1234567890")
-    assert resp.data["outcome"] == "verified" and resp.data["step"] == "pin"
+    assert resp.data["outcome"] == "verified" and resp.data["step"] == "selfie"  # puis le selfie (test_selfie)
     assert (resp.data["full_name"], resp.data["full_name_ar"]) == ("Sidi Mohamed", "سيدي محمد")
     assert account().kyc_status == User.KycStatus.VERIFIED
     assert identity_step(client, "1234567890").data["outcome"] == "verified"  # retour depuis l'étape 4
@@ -125,7 +125,7 @@ def test_nni_not_found_must_be_corrected(demo):
     assert resp.data["outcome"] == "nni_not_found" and resp.data["step"] == "identity"
     assert account().nni == ""  # l'inscription reste à l'étape du NNI
     assert identity_step(client, "12345").data["code"] == "invalid_nni"
-    assert identity_step(client, "1234567890").data["step"] == "pin"
+    assert identity_step(client, "1234567890").data["step"] == "selfie"
 
 
 def test_no_eid_lets_the_customer_continue_but_not_pay(demo):
@@ -158,11 +158,11 @@ def test_identity_step_only_during_the_signup(demo):
     assert identity_step(client, "1234567890").data["code"] == "signup_closed"
 
 
-# --- Un NNI, un seul compte particulier --------------------------------------------------------------------
+# --- Un NNI vérifié, un seul compte particulier ----------------------------------------------------------------
 
 def test_nni_already_used_by_another_account_is_refused_neutrally(demo):
     login(APIClient(), "+22236000502")
-    User.objects.filter(phone="+22236000502").update(nni="1234567890")
+    User.objects.filter(phone="+22236000502").update(nni="1234567890", kyc_status=User.KycStatus.VERIFIED)
     client, _ = sms_signup()
     resp = identity_step(client, "1234567890")
     assert resp.status_code == 400 and resp.data == {
@@ -177,10 +177,22 @@ def test_nni_already_used_by_another_account_is_refused_neutrally(demo):
     assert resp.status_code == 400 and resp.data["code"] == "nni_taken"
 
 
-def test_database_refuses_two_customer_accounts_with_the_same_nni(demo):
-    User.objects.create_user("+22236000504", nni="4567890123")
+def test_database_refuses_two_verified_customer_accounts_with_the_same_nni(demo):
+    User.objects.create_user("+22236000504", nni="4567890123", kyc_status=User.KycStatus.VERIFIED)
     with pytest.raises(IntegrityError):
-        User.objects.create_user("+22236000505", nni="4567890123")
+        User.objects.create_user("+22236000505", nni="4567890123", kyc_status=User.KycStatus.VERIFIED)
+
+
+def test_a_typed_nni_reserves_nothing(demo):
+    """Saisir le NNI de quelqu'un ne le bloque pas : le vrai titulaire s'inscrit quand même, et celui qui l'avait
+    saisi le perd quand le titulaire le vérifie (sinon n'importe qui bloquerait n'importe qui)."""
+    squatter = User.objects.create_user("+22236000509", nni="4567890123")  # saisi, jamais vérifié
+    client, _ = sms_signup()
+    resp = identity_step(client, "4567890123")
+    assert resp.status_code == 200 and resp.data["outcome"] == "verified"
+    squatter.refresh_from_db()
+    assert squatter.nni == "" and squatter.kyc_status == User.KycStatus.NONE
+    assert AuditEvent.objects.filter(action="kyc.nni_released", object_id=str(squatter.pk)).exists()
 
 
 def test_empty_nni_and_travelers_are_not_concerned(customer_client):
@@ -214,7 +226,7 @@ def test_interrupted_signup_resumes_where_it_stopped(demo):
     assert data["signup_step"] == "pin"
     client.credentials(HTTP_AUTHORIZATION=f"Token {data['token']}")
     assert client.get("/api/auth/signup").data == {"step": "pin", "nni": "0001234567", "kyc_status": "none",
-                                                   "full_name": "", "full_name_ar": ""}
+                                                   "full_name": "", "full_name_ar": "", "selfie_status": "missing"}
     assert client.post("/api/auth/pin/setup", {"pin": TEST_PIN}, format="json").status_code == 200
     assert client.get("/api/me").status_code == 200  # inscription terminée
 

@@ -8,6 +8,8 @@ TONES = {
     "pending": "warn", "succeeded": "ok", "failed": "bad", "refunded": "quiet", "requested": "warn", "done": "ok",
     # Entreprises, identité, attestations
     "verified": "ok", "declared": "warn", "rejected": "bad", "none": "quiet", "valid": "ok", "revoked": "bad", "accepted": "ok",
+    # Selfies de contrôle de l'identité
+    "approved": "ok", "retake": "warn",
     # Vérifications d'identité numérique (eID)
     "not_found": "warn", "no_eid": "warn", "phone_mismatch": "warn", "unavailable": "quiet",
     # Sinistres

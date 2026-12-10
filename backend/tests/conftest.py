@@ -83,7 +83,27 @@ def customer_client(demo):
     # Identité vérifiée (eID, nom renvoyé par l'ANRPTS) : condition pour payer (parcours dans test_identity).
     User.objects.filter(phone="+22236000001", role=User.Role.CUSTOMER).update(
         nni="1234567890", full_name="Sidi Mohamed", full_name_ar="سيدي محمد", kyc_status=User.KycStatus.VERIFIED)
+    give_selfie(User.objects.get(phone="+22236000001", role=User.Role.CUSTOMER))  # selfie envoyé (test_selfie)
     return client
+
+
+def selfie_upload(name="selfie.jpg"):
+    """Petite photo JPEG valide, comme celle de l'appareil photo du téléphone."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (32, 40), (180, 150, 120)).save(buffer, format="JPEG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+
+def give_selfie(user, status="pending"):
+    """Selfie de contrôle déjà envoyé (condition pour payer, avec l'identité vérifiée)."""
+    from apps.accounts.models import IdentitySelfie
+
+    return IdentitySelfie.objects.create(user=user, nni=user.nni, photo=selfie_upload(), status=status)
 
 
 @pytest.fixture

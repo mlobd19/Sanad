@@ -1,0 +1,37 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block object-tools %}
+{{ block.super }}
+{% if sn_selfie %}
+<section class="sn-decision{% if sn_selfie.status == 'approved' %} sn-ok-panel{% elif sn_selfie.status == 'rejected' %} sn-bad-panel{% endif %}" aria-label="{% translate 'Contrôle du selfie' %}">
+  <div class="sn-grow">
+    <strong>
+      {% if sn_selfie.status == "pending" %}{% translate "Le visage du selfie est-il celui de la photo d'identité de l'ANRPTS ?" %}
+      {% else %}{{ sn_selfie.get_status_display }}{% if sn_selfie.reason %} · {{ sn_selfie.reason }}{% endif %}{% endif %}
+    </strong>
+    <div class="sn-faces">
+      <figure>
+        <img src="{% url 'admin:accounts_identityselfie_photo' sn_selfie.pk %}" alt="{% translate 'Selfie du client' %}">
+        <figcaption>{% translate "Selfie du client" %}</figcaption>
+      </figure>
+      <figure>
+        {% if sn_reference %}
+          <img src="{{ sn_reference }}" alt="{% translate 'Photo d’identité (ANRPTS)' %}">
+        {% else %}
+          <p class="sn-missing">{% translate "L'ANRPTS n'a pas fourni de photo : comparaison impossible pour le moment." %}</p>
+        {% endif %}
+        <figcaption>{% translate "Photo d’identité (ANRPTS)" %}</figcaption>
+      </figure>
+    </div>
+  </div>
+  {% if sn_can_decide %}
+    <form method="post" action="{% url 'admin:accounts_identityselfie_approve' sn_selfie.pk %}">{% csrf_token %}
+      <input type="submit" class="default" value="{% translate 'Valider' %}"{% if not sn_reference %} disabled title="{% translate 'Photo de l’ANRPTS indisponible' %}"{% endif %}>
+    </form>
+    <a class="button" href="{% url 'admin:accounts_identityselfie_retake' sn_selfie.pk %}">{% translate "Nouveau selfie…" %}</a>
+    <a class="button sn-btn-danger" href="{% url 'admin:accounts_identityselfie_reject' sn_selfie.pk %}">{% translate "Identité usurpée…" %}</a>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -370,15 +370,15 @@ class TripDetailView(TripViews, APIView):
         return Response(TripSerializer(self.trip(request, trip_id)).data)
 
 
-class TravelerCheckView(APIView):
-    """Nom officiel d'un voyageur d'après son NNI (eID), avant de l'ajouter. Limité par compte."""
+class TravelerCheckView(TripViews, APIView):
+    """Nom officiel d'un voyageur d'après son NNI (eID), avant de l'ajouter. Demandeur vérifié, limité par compte."""
 
     permission_classes = [IsCustomer]
     throttle_scope = "traveler_check"
 
     def post(self, request):
         try:
-            result = travel.check_traveler(request.user, request.data.get("nni"))
+            result = travel.check_traveler(request.user, request.data.get("nni"), company=self.company_for(request))
         except DjangoValidationError as exc:
             return trip_error(exc)
         return Response({k: result[k] for k in ("status", "full_name", "full_name_ar")})

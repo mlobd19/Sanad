@@ -114,8 +114,19 @@ def is_locked(trip: Trip) -> bool:
 # --- Voyageurs -----------------------------------------------------------------------------------
 
 
-def check_traveler(user, nni: str) -> dict:
-    """Identité d'un voyageur auprès de l'ANRPTS (eID), sans l'enregistrer.
+def require_verified_requester(user, company=None) -> None:
+    """Le nom officiel d'un NNI n'est donné qu'à un demandeur identifié : particulier à l'identité vérifiée,
+    ou entreprise vérifiée (NIF + RC). Sinon n'importe quel compte ferait de Sanad un annuaire des noms."""
+    if company is not None:
+        if not company.is_verified:
+            raise ValidationError("Votre entreprise doit être vérifiée (NIF et RC) avant d'ajouter des voyageurs.",
+                                  code="company_unverified")
+    elif user.kyc_status != user.KycStatus.VERIFIED:
+        raise ValidationError("Vérifiez votre identité avant d'ajouter des voyageurs.", code="kyc_required")
+
+
+def check_traveler(user, nni: str, company=None) -> dict:
+    """Identité d'un voyageur auprès de l'ANRPTS (eID), sans l'enregistrer. Demandeur vérifié seulement.
 
     {"status": "verified", "full_name", "full_name_ar"} si l'eID est valide (nom officiel) ;
     {"status": "declared"} s'il n'a pas d'eID valide (nom à saisir tel que sur le passeport).
@@ -124,6 +135,7 @@ def check_traveler(user, nni: str) -> dict:
     """
     from apps.accounts.models import IdentityCheck
 
+    require_verified_requester(user, company)
     nni = str(nni or "").strip()
     if not identity.NNI_PATTERN.match(nni):
         raise ValidationError("Le NNI compte 10 chiffres.", code="invalid_nni")
@@ -176,7 +188,7 @@ def add_traveler(user, trip: Trip, *, nni, passport_number, birth_date, full_nam
         raise ValidationError("Ce voyageur est déjà ajouté.", code="already_added")
     passport = normalize_passport(passport_number)
     birth = check_birth_date(birth_date)
-    checked = check_traveler(user, nni)
+    checked = check_traveler(user, nni, company=company)
     if checked["status"] == Traveler.Verification.VERIFIED:
         # Nom officiel de l'ANRPTS : toute saisie est ignorée.
         name, name_ar = checked["full_name"], checked["full_name_ar"]

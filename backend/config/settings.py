@@ -158,8 +158,15 @@ REST_FRAMEWORK = {
         "password": env("PASSWORD_THROTTLE_RATE", "10/hour"),
         "scan": env("SCAN_THROTTLE_RATE", "20/hour"),
         "identity": env("IDENTITY_THROTTLE_RATE", "5/hour"),  # vérifications d'identité numérique (eID), par compte
-        # Voyageurs d'un contrat voyage (eID de chaque voyageur) : une famille ou une mission en compte plusieurs.
-        "traveler_check": env("TRAVELER_CHECK_RATE", "30/hour"),
+        # Voyageurs d'un contrat voyage (eID de chaque voyageur), par compte et par jour : une famille ou une
+        # mission en compte plusieurs (vérification puis ajout), mais le nom officiel d'un NNI ne doit pas
+        # devenir un annuaire. Réservé aux comptes vérifiés ; alerte à l'équipe au-delà de
+        # TRAVELER_CHECK_ALERT NNI différents en 24 h (backoffice/monitoring.py).
+        "traveler_check": env("TRAVELER_CHECK_RATE", "150/day"),
+        # Changements de NNI dans le profil, par compte (le refus « nni_taken » révèle un NNI vérifié).
+        "nni": env("NNI_CHANGE_RATE", "20/hour"),
+        # Selfies de contrôle de l'identité, par compte.
+        "selfie": env("SELFIE_THROTTLE_RATE", "10/hour"),
         # Codes PIN des particuliers (déverrouillage, choix, changement), par compte. 3 codes faux de suite
         # ferment de toute façon la connexion de l'appareil (accounts/pin.py).
         "pin": env("PIN_THROTTLE_RATE", "30/hour"),
@@ -239,6 +246,9 @@ REGISTRATION_SCAN_MODEL = env("REGISTRATION_SCAN_MODEL", "claude-opus-5-5")
 NOTIFICATION_BACKEND = env("NOTIFICATION_BACKEND", "apps.notifications.backends.ConsoleBackend")
 
 RENEWAL_REMINDER_DAYS = [30, 7, 1]
+
+# Alerte à l'équipe : un compte qui consulte plus de NNI de voyageurs différents que cela en 24 h.
+TRAVELER_CHECK_ALERT = int(env("TRAVELER_CHECK_ALERT", 30))
 
 CELERY_BROKER_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", True)

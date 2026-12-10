@@ -95,6 +95,7 @@ def test_every_travel_offer_covers_at_least_30000_eur_of_medical_costs(demo):
     low.save()
     client = APIClient()
     login(client, "+22236000009")
+    User.objects.filter(phone="+22236000009").update(kyc_status=User.KycStatus.VERIFIED)
     trip = new_trip(client)
     add(client, trip)
     assert "low" not in {q["product_code"] for q in quotes(client, trip)}
@@ -258,13 +259,33 @@ def test_quote_must_match_the_current_travelers(customer_client):
     assert resp.status_code == 400 and resp.data["code"] == "quote_outdated"
 
 
+def test_only_a_verified_customer_can_look_up_a_traveler(customer_client):
+    """Le nom officiel d'un NNI n'est donné qu'à un demandeur identifié : sinon un annuaire des noms."""
+    trip = new_trip(customer_client)
+    User.objects.filter(phone="+22236000001").update(kyc_status=User.KycStatus.NONE)
+    for resp in (customer_client.post("/api/travelers/check", {"nni": ADULT}, format="json"),
+                 add(customer_client, trip)):
+        assert resp.status_code == 400 and resp.data["code"] == "kyc_required"
+        assert "full_name" not in resp.data
+    assert not IdentityCheck.objects.filter(purpose=IdentityCheck.Purpose.TRAVELER).exists()  # ANRPTS non interrogée
+
+
+def test_only_a_verified_company_can_look_up_a_traveler(demo):
+    unverified = company_client(nif="00777778", email="b@nv.test", phone="+22246000078", verified=False)
+    resp = unverified.post("/api/company/travelers/check", {"nni": ADULT}, format="json")
+    assert resp.status_code == 400 and resp.data["code"] == "company_unverified"
+    verified = company_client()
+    resp = verified.post("/api/company/travelers/check", {"nni": ADULT}, format="json")
+    assert resp.status_code == 200 and resp.data["status"] == "verified"
+
+
 # --- Paiement et cycle de vie ------------------------------------------------------------------------------------
 
 
 def test_customer_identity_is_verified_before_paying_a_trip(customer_client):
-    User.objects.filter(phone="+22236000001").update(kyc_status=User.KycStatus.NONE)
     trip = new_trip(customer_client)
     add(customer_client, trip)
+    User.objects.filter(phone="+22236000001").update(kyc_status=User.KycStatus.NONE)  # garde-fou du paiement
     quote = quotes(customer_client, trip)[0]
     policy = customer_client.post("/api/policies", {"quote_id": quote["id"]}, format="json").data  # brouillon possible
     resp = customer_client.post(f"/api/policies/{policy['id']}/pay", {"provider": "simulated"}, format="json")
@@ -368,12 +389,9 @@ def test_company_mission_for_employees_without_accounts(demo):
 
 def test_company_mission_payment_needs_verification_and_ceiling(demo, settings):
     unverified = company_client(nif="00777777", email="a@nv.test", phone="+22246000077", verified=False)
-    trip = new_trip(unverified, base="/api/company")
-    add(unverified, trip, base="/api/company")
-    quote = quotes(unverified, trip, base="/api/company")[0]
-    order = unverified.post("/api/company/orders", {"quote_ids": [quote["id"]]}, format="json").data
-    resp = unverified.post(f"/api/company/orders/{order['id']}/pay", {"provider": "simulated"}, format="json")
-    assert resp.status_code == 400 and "vérifiée" in resp.data["detail"]
+    trip = new_trip(unverified, base="/api/company")  # mission préparée avant la vérification
+    resp = add(unverified, trip, base="/api/company")  # voyageurs : entreprise vérifiée (NIF + RC) d'abord
+    assert resp.status_code == 400 and resp.data["code"] == "company_unverified"
 
     client = company_client()
     trip = new_trip(client, base="/api/company")
@@ -453,8 +471,8 @@ def test_declared_name_is_visible_to_the_insurer(customer_client, auto_insurer):
     assert traveler["verification"] == "declared" and traveler["full_name"] == "ENFANT SANS EID"
 
 
-def test_traveler_checks_have_their_own_rate(settings):
-    assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["traveler_check"] == "30/hour"
+def test_traveler_checks_have_their_own_daily_rate(settings):
+    assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["traveler_check"] == "150/day"
     from apps.policies.api import TravelerCheckView, TravelerListView
 
     assert TravelerCheckView.throttle_scope == TravelerListView.throttle_scope == "traveler_check"

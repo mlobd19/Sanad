@@ -150,14 +150,31 @@ def verify_otp(raw_phone: str, code: str, terms_version: str | None = None) -> t
 
 
 def signup_step(user: User) -> str | None:
-    """Étape d'une inscription en cours : « identity » (NNI) puis « pin » (code) ; None une fois terminée."""
+    """Étape d'une inscription en cours : « identity » (NNI), « selfie » (identité vérifiée, selfie à prendre)
+    puis « pin » (code) ; None une fois terminée."""
+    from . import selfie
+
     if not user.signup_pending or user.pin:
         return None
-    return "pin" if user.nni else "identity"
+    if not user.nni:
+        return "identity"
+    return "selfie" if selfie.needed(user) else "pin"
 
 
 def nni_used_elsewhere(user: User, nni: str) -> bool:
-    return User.objects.filter(role=User.Role.CUSTOMER, nni=nni).exclude(pk=user.pk).exists()
+    """NNI réservé par un autre compte : seulement une fois vérifié (un NNI saisi ne réserve rien)."""
+    return User.objects.filter(role=User.Role.CUSTOMER, kyc_status=User.KycStatus.VERIFIED,
+                               nni=nni).exclude(pk=user.pk).exists()
+
+
+def _release_nni(user: User, nni: str) -> None:
+    """Identité vérifiée : les autres comptes particuliers non vérifiés qui avaient saisi ce NNI le perdent."""
+    others = list(User.objects.filter(role=User.Role.CUSTOMER, nni=nni).exclude(pk=user.pk)
+                  .exclude(kyc_status=User.KycStatus.VERIFIED))
+    for other in others:
+        other.nni = ""
+        other.save(update_fields=["nni"])
+        record("kyc.nni_released", other, verified_by=user.pk)
 
 
 def _refuse_taken_nni(user: User, nni: str) -> None:
@@ -187,18 +204,22 @@ def signup_identity(user: User, raw_nni: str) -> str:
         raise ValidationError("Le NNI compte 10 chiffres.", code="invalid_nni")
     if nni_used_elsewhere(user, nni):
         _refuse_taken_nni(user, nni)
-    user.nni = nni
-    try:
-        with transaction.atomic():
-            user.save(update_fields=["nni"])
-    except IntegrityError:  # même NNI enregistré au même instant par un autre compte
-        user.nni = ""
-        _refuse_taken_nni(user, nni)
+    user.nni = nni  # saisi, pas encore réservé : il ne l'est qu'une fois vérifié (verify_identity)
+    user.save(update_fields=["nni"])
     outcome = verify_identity(user)
     if outcome == IdentityCheck.Outcome.NOT_FOUND:
         user.nni = ""  # à corriger : l'inscription reste à l'étape du NNI
         user.save(update_fields=["nni"])
     return outcome
+
+
+def _drop_taken_nni(user: User, nni: str) -> None:
+    """NNI vérifié entre-temps par un autre compte : retiré de celui-ci (à corriger), puis refus nni_taken."""
+    user.refresh_from_db()
+    if user.kyc_status != User.KycStatus.VERIFIED:
+        user.nni = ""
+        user.save(update_fields=["nni"])
+    _refuse_taken_nni(user, nni)
 
 
 def identity_pending(user: User) -> bool:
@@ -380,12 +401,7 @@ def update_profile(user: User, data: dict) -> User:
         _refuse_taken_nni(user, str(data["nni"]).strip())
     for key in fields:
         setattr(user, key, str(data[key]).strip())
-    try:
-        with transaction.atomic():
-            user.save(update_fields=fields)
-    except IntegrityError:
-        user.refresh_from_db()
-        _refuse_taken_nni(user, str(data["nni"]).strip())
+    user.save(update_fields=fields)  # NNI saisi, non vérifié : il ne réserve rien (verify_identity)
     return user
 
 
@@ -400,13 +416,15 @@ def verify_identity(user: User) -> str:
     """Vérifie l'identité numérique (eID) du NNI du profil auprès de l'ANRPTS.
 
     Renvoie le résultat enregistré au journal (IdentityCheck.Outcome) :
-    - valid : identité vérifiée, nom (latin et, s'il est fourni, arabe) repris de l'ANRPTS ;
+    - valid : identité vérifiée, nom (latin et, s'il est fourni, arabe) repris de l'ANRPTS ; le NNI est
+      alors réservé à ce compte (les comptes non vérifiés qui l'avaient saisi le perdent) ;
     - not_found : NNI introuvable dans la base de l'ANRPTS (le client vérifie les chiffres) ;
     - no_eid : pas d'eID valide, le client la crée dans l'application Houwiyeti ;
     - phone_mismatch : l'eID est liée à un autre téléphone que celui du compte, rien n'est vérifié
       (l'app affiche un message neutre) ;
     - unavailable : ANRPTS injoignable.
     Aucun échec ne refuse le client : il peut réessayer (dans la limite d'interrogations par compte).
+    NNI déjà vérifié par un autre compte : ValidationError « nni_taken » (NNI retiré de ce compte).
     """
     if user.kyc_status == User.KycStatus.VERIFIED:
         raise ValidationError("Votre identité est déjà vérifiée.", code="already_verified")
@@ -416,6 +434,8 @@ def verify_identity(user: User) -> str:
     if not identity.NNI_PATTERN.match(nni):
         raise ValidationError("Le NNI compte 10 chiffres.", code="invalid_nni")
 
+    if nni_used_elsewhere(user, nni):
+        _drop_taken_nni(user, nni)
     result = identity.verify_eid(nni)
     outcome = result.status
     if outcome == identity.EidStatus.VALID and result.phone and not _same_phone(result.phone, user.phone):
@@ -426,7 +446,12 @@ def verify_identity(user: User) -> str:
     if outcome == IdentityCheck.Outcome.VALID:
         user.full_name, user.full_name_ar = result.full_name[:120], result.full_name_ar[:120]
         user.kyc_status = User.KycStatus.VERIFIED
-        user.save(update_fields=["full_name", "full_name_ar", "kyc_status"])
+        try:
+            with transaction.atomic():
+                user.save(update_fields=["full_name", "full_name_ar", "kyc_status"])
+                _release_nni(user, nni)
+        except IntegrityError:  # même NNI vérifié au même instant par un autre compte
+            _drop_taken_nni(user, nni)
         record("kyc.verified", user, actor=user, method=result.provider, reference=result.reference)
     elif outcome != IdentityCheck.Outcome.UNAVAILABLE:
         record("kyc.eid_not_verified", user, actor=user, method=result.provider, outcome=outcome,

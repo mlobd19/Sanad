@@ -7,15 +7,19 @@ simulateur reproduit le même contrat pour développer et tester.
 
 Contrat : on envoie le NNI ; la source répond
 - « valide » : le NNI porte une identité numérique valide, avec le nom en
-  caractères latins, le nom en arabe s'il est fourni et, s'il est fourni, le
-  téléphone lié à l'eID ;
+  caractères latins, le nom en arabe s'il est fourni et, s'ils sont fournis, le
+  téléphone lié à l'eID et la photo d'identité (JPEG ou PNG) ;
 - « NNI introuvable » : le NNI n'existe pas dans la base de l'ANRPTS (erreur de
   saisie, le plus souvent) ;
 - « pas d'eID valide » : le client doit créer son identité dans l'application
   Houwiyeti ;
 - « injoignable » : source en panne, non configurée ou réponse inexploitable.
-Aucune pièce d'identité n'est demandée au client.
+Aucune pièce d'identité n'est demandée au client. La photo d'identité ne sert qu'à l'équipe, qui la compare
+au selfie du client au back-office (accounts/selfie.py) : elle est demandée au moment du contrôle et
+jamais enregistrée.
 """
+import hashlib
+import io
 import logging
 import re
 import uuid
@@ -41,6 +45,7 @@ class EidResult:
     full_name: str = ""     # nom en caractères latins
     full_name_ar: str = ""  # nom en arabe, s'il est fourni
     phone: str = ""         # téléphone lié à l'eID, s'il est fourni
+    photo: bytes = b""      # photo d'identité, si elle est fournie : contrôle du selfie, jamais enregistrée
     reference: str = ""     # référence de transaction côté ANRPTS, gardée pour l'audit
     provider: str = ""      # source interrogée (journal)
 
@@ -62,7 +67,8 @@ class SimulatedEid(EidProvider):
     - NNI commençant par 000 : pas d'eID valide ;
     - NNI commençant par 999 : injoignable ;
     - tout autre NNI à 10 chiffres : valide, avec un nom fictif (toujours le même pour un NNI).
-    Le simulateur ne renvoie pas de téléphone.
+    Le simulateur ne renvoie pas de téléphone ; sa « photo d'identité » est une silhouette fictive marquée
+    « SIMULATION » (jamais le visage de quelqu'un).
     """
 
     name = "simulated"
@@ -87,7 +93,24 @@ class SimulatedEid(EidProvider):
         if nni.startswith("000"):
             return EidResult(EidStatus.NO_EID, reference=reference)
         latin, arabic = self.KNOWN.get(nni) or self.FICTIONAL[int(nni) % len(self.FICTIONAL)]
-        return EidResult(EidStatus.VALID, full_name=latin, full_name_ar=arabic, reference=reference)
+        return EidResult(EidStatus.VALID, full_name=latin, full_name_ar=arabic, photo=simulated_photo(nni),
+                         reference=reference)
+
+
+def simulated_photo(nni: str) -> bytes:
+    """Silhouette grise marquée « SIMULATION », teinte propre à chaque NNI (pour distinguer deux dossiers)."""
+    from PIL import Image, ImageDraw
+
+    shade = 150 + hashlib.sha256(nni.encode()).digest()[0] % 60
+    image = Image.new("RGB", (240, 300), (shade, shade, shade + 10))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((75, 50, 165, 150), fill=(90, 90, 100))  # tête
+    draw.ellipse((35, 160, 205, 360), fill=(90, 90, 100))  # épaules
+    draw.rectangle((0, 268, 240, 300), fill=(40, 40, 48))
+    draw.text((84, 278), "SIMULATION", fill=(255, 255, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 REGISTRY: dict[str, type[EidProvider]] = {SimulatedEid.name: SimulatedEid}
@@ -115,4 +138,5 @@ def verify_eid(nni: str) -> EidResult:
     if result.status not in (EidStatus.VALID, EidStatus.NOT_FOUND, EidStatus.NO_EID):
         return EidResult(EidStatus.UNAVAILABLE, reference=result.reference, provider=provider.name)
     return EidResult(result.status, full_name=result.full_name.strip(), full_name_ar=result.full_name_ar.strip(),
-                     phone=(result.phone or "").strip(), reference=result.reference, provider=provider.name)
+                     phone=(result.phone or "").strip(), photo=result.photo or b"", reference=result.reference,
+                     provider=provider.name)

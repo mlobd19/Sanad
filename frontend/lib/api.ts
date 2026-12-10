@@ -155,7 +155,14 @@ export type User = {
   terms_ok: boolean;
   /** Vérification d'identité restée sans réponse (ANRPTS injoignable) : le profil la relance. */
   identity_pending: boolean;
+  /** Selfie de contrôle (après l'eID) : à prendre (« missing », « retake ») avant de payer ; « pending » ou
+   * « approved » : envoyé, le client paie sans attendre le contrôle de l'équipe. */
+  selfie_status: "missing" | "pending" | "approved" | "retake" | "rejected";
 };
+
+/** Selfie envoyé et pas refusé : le paiement est possible. */
+export const selfieSent = (user: Pick<User, "selfie_status">) =>
+  user.selfie_status === "pending" || user.selfie_status === "approved";
 
 /** Durées de couverture proposées (mois). */
 export const DURATIONS = [3, 6, 12] as const;

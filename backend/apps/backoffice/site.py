@@ -22,7 +22,7 @@ from .ui import mru
 
 # Menu : sections métier → modèles (app_label.ModelName), dans l'ordre d'affichage.
 SECTIONS = [
-    ("clients", _("Clients"), ["accounts.User"]),
+    ("clients", _("Clients"), ["accounts.User", "accounts.IdentitySelfie"]),
     ("companies", _("Entreprises"), ["companies.Company"]),
     ("contracts", _("Contrats"), ["policies.Policy", "policies.Order", "attestations.Attestation", "policies.Claim",
                                   "policies.InsuredAsset"]),
@@ -224,10 +224,12 @@ class SanadAdminSite(admin.AdminSite):
             return ""
 
     def _todo(self) -> list[dict]:
+        from apps.accounts.models import IdentitySelfie
         from apps.companies.models import Company
         from apps.payments.models import Refund
         from apps.policies.models import Claim, Policy
 
+        selfies = IdentitySelfie.objects.filter(status=IdentitySelfie.Status.PENDING)
         pending = Company.objects.filter(status=Company.Status.PENDING).annotate(
             kinds=Count("documents__kind", distinct=True))
         ready = pending.filter(kinds__gte=2).count()
@@ -235,6 +237,9 @@ class SanadAdminSite(admin.AdminSite):
         paid = Policy.objects.filter(status=Policy.Status.PAID)
         late = paid.filter(updated_at__lt=timezone.now() - timedelta(hours=24)).count()
         return [
+            {"count": selfies.count(), "label": _("Selfies à contrôler"),
+             "hint": _("Comparer au visage de la photo d'identité de l'ANRPTS"),
+             "url": self._url("accounts_identityselfie_changelist", "status__exact=pending"), "tone": "warn"},
             {"count": ready, "label": _("Entreprises à vérifier"),
              "hint": _("NIF et Registre du Commerce déposés"),
              "extra": _("%(n)s en attente de pièces") % {"n": waiting_docs} if waiting_docs else "",

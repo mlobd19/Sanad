@@ -51,9 +51,12 @@ compile_translations` ; sinon le test des traductions échoue.
     inconnu → **inscription** (conditions acceptées avant tout SMS, `terms.py` : `TERMS_VERSION`, identique à
     `frontend/lib/terms.ts`, audit « terms.accepted » ; compte créé au code SMS avec `signup_pending`, puis
     NNI `POST /api/auth/signup/identity` et code PIN ; `services.signup_step`) ; compte créé avant les
-    conditions → 403 `terms_required` jusqu'à `POST /api/auth/terms`. **Un NNI, un seul compte particulier**
-    (contrainte `unique_nni_customer_account`, NNI non vide ; message neutre `nni_taken`, détail
-    `IdentityCheck` « nni_taken » ; voyageurs non concernés) ; le numéro
+    conditions → 403 `terms_required` jusqu'à `POST /api/auth/terms`. **Un NNI vérifié, un seul compte particulier**
+    (contrainte `unique_nni_customer_account` sur les comptes vérifiés, NNI non vide ; message neutre `nni_taken`,
+    détail `IdentityCheck` « nni_taken » ; voyageurs non concernés). **Un NNI saisi ne réserve rien** (sinon
+    n'importe qui bloquerait le vrai titulaire) : celui qui le vérifie le garde, les comptes non vérifiés qui
+    l'avaient saisi le perdent (audit « kyc.nni_released ») ; changements de NNI limités (`NNI_CHANGE_RATE`,
+    20/h) ; le numéro
     n'est unique que parmi eux. Comptes pro (`User.PRO_ROLES`) : email + mot de
     passe + code SMS ; le SMS seul n'ouvre jamais qu'un compte particulier
     (ni compte pro, ni compte équipe).
@@ -72,8 +75,19 @@ compile_translations` ; sinon le test des traductions échoue.
     NNI : le nom (`full_name`, `full_name_ar`) vient de l'ANRPTS, jamais de la
     saisie ; le nom arabe s'affiche en mode arabe et sur la partie arabe du PDF.
     Téléphone de l'eID ≠ téléphone du compte : rien n'est vérifié, message
-    neutre (`not_verified`), détail au journal `IdentityCheck`. NNI figé une fois
-    l'identité vérifiée (app : champ grisé ; API : `nni_locked` ; back-office : lecture seule). Limite : `IDENTITY_THROTTLE_RATE` par compte
+    neutre (`not_verified`), détail au journal `IdentityCheck`. Téléphone non renvoyé : la vérification par
+    le NNI suffit (décision du porteur, 06/12/2026 : on n'exige pas que le téléphone du compte soit celui de
+    l'eID, les applications de mobile money mauritaniennes ne fonctionnent pas ainsi). NNI figé une fois
+    l'identité vérifiée (app : champ grisé ; API : `nni_locked` ; back-office : lecture seule). Limite : `IDENTITY_THROTTLE_RATE` par compte.
+    **Selfie de contrôle** (`accounts/selfie.py`, modèle `IdentitySelfie`, décision du porteur 07/12/2026) :
+    NNI (eID valide) puis selfie (`POST /api/me/selfie`, `components/SelfieCapture.tsx` : appareil photo
+    frontal, photo réduite en JPEG) ; le client **paie sans attendre**, il faut seulement un selfie envoyé
+    (`selfie_required`). L'équipe compare ensuite le visage à la photo d'identité de l'ANRPTS (`EidResult.photo`,
+    demandée à chaque ouverture de la page de contrôle, **jamais enregistrée**, journalisée `IdentityCheck`
+    « review ») : Valider ; Nouveau selfie (motif, SMS `selfie_retake`, paiement bloqué jusqu'au suivant) ;
+    Identité usurpée (motif : contrats payés refusés et remboursés, actifs résiliés et attestations révoquées
+    (`policies.services.cancel_for_identity_fraud`), compte désactivé, NNI, nom et connexions retirés, SMS
+    `identity_rejected`). Selfie en stockage privé, chaque consultation journalisée ; `SELFIE_THROTTLE_RATE`
   - `companies` : entreprises (NIF, RC, statut de vérification), pièces,
     membres (administrateur / gestionnaire), flotte, devis groupés, commandes ;
     tout part de `services.member_company(user)`
@@ -128,7 +142,7 @@ compile_translations` ; sinon le test des traductions échoue.
     1. `/inscription` téléphone + case « J'accepte les conditions d'utilisation et la politique de
        confidentialité » (pages `/conditions`, `/confidentialite`, FR + AR, texte provisoire « À valider par
        un juriste », `components/LegalPage.tsx`) ; 2. `/inscription/sms` ; 3. `/inscription/identite` (NNI :
-       valide → « Bienvenue, <nom> » ; pas d'eID, non vérifié ou ANRPTS injoignable → « Continuer », le
+       valide → « Bienvenue, <nom> » puis selfie (`signup_step` « selfie », même écran) ; pas d'eID, non vérifié ou ANRPTS injoignable → « Continuer », le
        profil relance la vérification restée sans réponse, `identity_pending` ; introuvable ou NNI déjà
        associé → à corriger) ; 4. `/inscription/code` (code PIN). Retour : 2 → 1, 4 → 3. Reprise : avant
        le SMS, brouillon de l'appareil (`lib/signup.ts`, numéro et conditions, jamais le code) ; après,
@@ -195,7 +209,9 @@ compile_translations` ; sinon le test des traductions échoue.
     jamais son texte). Si un petit écran ne tient pas, on réduit les tuiles (`--tile-height`),
     jamais les espaces entre sections.
   - **Assurance voyage** : `/voyage` (destinations et dates) → `/voyage/[id]/voyageurs` (« M'ajouter »
-    pré-rempli avec le NNI du profil, nom affiché dès le NNI vérifié, sinon « nom du passeport ») →
+    pré-rempli avec le NNI du profil, nom affiché dès le NNI vérifié, sinon « nom du passeport » ; client non
+    vérifié : bandeau « Vérifier avec Houwiyeti » à la place, retour à l'étape après le profil ; entreprise non
+    vérifiée : note, pas d'ajout) →
     `/voyage/[id]/offres` → `/paiement/[id]` (écran commun, étapes du voyage via `useFlow`) →
     contrat (attestation PDF de chaque voyageur, assistance 24 h/24). Composants partagés avec
     l'onglet « Missions » de l'espace entreprise : `components/Travel.tsx` (`base` "" ou
@@ -236,7 +252,8 @@ compile_translations` ; sinon le test des traductions échoue.
 - **Surveillance** : Sentry si `SENTRY_DSN` (`config/monitoring.py`,
   `data_collection` : aucune donnée personnelle) ; alertes e-mail toutes les
   15 min au groupe « Équipe Sanad » (`backoffice/monitoring.py` : paiement en
-  attente > 1 h, envois en échec) ; `GET /api/health` (base joignable) pour
+  attente > 1 h, envois en échec, compte qui consulte plus de `TRAVELER_CHECK_ALERT` (30) NNI de voyageurs
+  différents en 24 h, signalé une fois) ; `GET /api/health` (base joignable) pour
   l'hébergeur. Un envoi qui échoue est enregistré (`NotificationFailure`, numéro
   masqué) et ne fait jamais échouer l'opération qui l'a demandé.
 - Jamais de code SMS ni de lien de mot de passe dans les journaux hors DEBUG
@@ -297,11 +314,13 @@ compile_translations` ; sinon le test des traductions échoue.
 - **Voyage « Monde entier »** (valable partout, Schengen compris) : 1 à 92 jours, départ et
   retour compris (aller-retour dans la journée = 1 jour), départ au plus tôt aujourd'hui ;
   contrat du départ au retour ; plusieurs voyageurs (9 au plus pour un particulier, 50 pour
-  une entreprise), un paiement, **une attestation par voyageur**. Chaque voyageur :
+  une entreprise), un paiement, **une attestation par voyageur**. **Demandeur vérifié** : particulier à
+  l'identité vérifiée (`kyc_required`) ou entreprise vérifiée (`company_unverified`), sinon le nom officiel
+  d'un NNI serait donné à n'importe quel compte. Chaque voyageur :
   `verify_eid(NNI)` → eID valide : nom officiel de l'ANRPTS, jamais modifiable ; pas d'eID
   (souvent un enfant) : nom saisi tel que sur le passeport, marqué « déclaré », visible par
   l'assureur ; NNI introuvable ou injoignable : refusé, mêmes messages que le profil. Résultat
-  gardé 30 min par compte ; limite propre `TRAVELER_CHECK_RATE` (30/h). **Un NNI, un seul
+  gardé 30 min par compte ; limite propre `TRAVELER_CHECK_RATE` (150 par jour et par compte). **Un NNI, un seul
   contrat voyage à la fois** : vérifié au devis et à la confirmation du paiement (sinon
   `paid → refused`, remboursement). Voyageurs figés une fois payé. Tarif par voyageur : tranches
   de durée (1-8, 9-15, 16-31, 32-62, 63-92 j) × âge au départ (moins de 16, 16-65, plus de 65
@@ -309,7 +328,8 @@ compile_translations` ; sinon le test des traductions échoue.
   Sinistre voyage : types frais médicaux, rapatriement, bagages, retard, vol, autre ;
   voyageur concerné ; rappel d'appeler d'abord l'assistance 24 h/24.
 - Particulier : **identité vérifiée avant tout paiement** (eID Houwiyeti auprès
-  de l'ANRPTS, jamais à la main au back-office) ; devis et police brouillon
+  de l'ANRPTS, jamais à la main au back-office), **puis un selfie envoyé** (contrôlé après coup au
+  back-office, sans faire attendre le client) ; devis et police brouillon
   restent possibles. NNI introuvable → « Ce NNI est introuvable. Vérifiez les
   chiffres saisis et réessayez » ; pas d'eID → « Créez votre identité numérique dans
   l'application Houwiyeti, puis réessayez » ; injoignable → « Service
@@ -322,7 +342,7 @@ compile_translations` ; sinon le test des traductions échoue.
 - Paiements : ne jamais activer une police sans callback valide (signature,
   montant exact). Le fournisseur `simulated` est interdit en production.
 - Aucune donnée de compte mobile money stockée ; seules les références.
-- Pièces justificatives (NIF / RC des entreprises) : stockage privé (`PRIVATE_MEDIA_ROOT`,
+- Pièces justificatives (NIF / RC des entreprises) et selfies d'identité : stockage privé (`PRIVATE_MEDIA_ROOT`,
   `accounts/storage.py`), type vérifié sur le contenu, jamais d'URL publique ;
   ouvertes seulement au back-office, chaque consultation journalisée.
 - Vérification publique : données personnelles **masquées**.
@@ -340,7 +360,8 @@ compile_translations` ; sinon le test des traductions échoue.
   simulé : NNI `1234567890` = « Sidi Mohamed » / « سيدي محمد », `111…` NNI
   introuvable, `000…` pas d'eID valide (voyage : voyageur sans eID, nom déclaré), `999…` injoignable,
   tout autre NNI à 10 chiffres valide avec un nom
-  fictif (toujours le même pour un NNI) ; jamais de téléphone renvoyé. **Les primes sont fictives** et
+  fictif (toujours le même pour un NNI) ; jamais de téléphone renvoyé ; « photo d'identité » : silhouette
+  grise marquée « SIMULATION ». **Les primes sont fictives** et
   marquées `is_indicative` (« Indicatif » dans l'app) : ne jamais les présenter
   comme de vrais tarifs.
 - **Logos des compagnies** : uniquement les fichiers officiels fournis par les
@@ -385,7 +406,8 @@ profond des en-têtes, fond blanc du QR code et des logos des compagnies.
 1. Espace entreprise, suite : **santé de groupe** (l'auto de la flotte et le voyage
    des salariés sont faits ; un plan par produit)
 2. Adaptateur ANRPTS réel pour l'eID Houwiyeti (`verify_eid`, dès réception de
-   la documentation ; déclaration de sinistre et sinistres de flotte faits)
+   la documentation ; il doit renvoyer la photo d'identité, sans quoi le contrôle des selfies est impossible ;
+   déclaration de sinistre et sinistres de flotte faits)
 3. Mise en ligne (Render : Django + PostgreSQL, Next.js ; code SMS du
    back-office fait)
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),

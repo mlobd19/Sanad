@@ -7,8 +7,9 @@ import { Icon } from "@/components/Icon";
 import { ThemeChoicePicker } from "@/components/ThemeChoice";
 import { Link } from "@/components/NavLink";
 import { HouwiyetiMark } from "@/components/HouwiyetiMark";
+import { SelfieCapture } from "@/components/SelfieCapture";
 import { ProfileSkeleton } from "@/components/Skeletons";
-import { api, ApiError, type User } from "@/lib/api";
+import { api, ApiError, selfieSent, type User } from "@/lib/api";
 import { displayName, formatPhone } from "@/lib/format";
 import { useI18n, type Key, type Lang } from "@/lib/i18n";
 import { logout as signOut, useSpace } from "@/lib/spaces";
@@ -47,7 +48,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get("retour") ?? "";
-    if (/^\/paiement\/\d+$/.test(target)) setReturnTo(target);
+    if (/^\/(paiement\/\d+|voyage\/\d+\/voyageurs)$/.test(target)) setReturnTo(target);
   }, []);
 
   useEffect(() => {
@@ -81,6 +82,8 @@ export default function ProfilePage() {
       const status = err instanceof ApiError ? err.status : 0;
       const code = err instanceof ApiError ? err.code : "";
       setIdResult({ tone: "red", key: status === 429 ? "idTooMany" : ID_ERRORS[code] ?? "error" });
+      // NNI vérifié entre-temps par un autre compte : le serveur l'a retiré de ce profil, on le relit.
+      if (code === "nni_taken") api<User>("me").then(setUser).catch(() => undefined);
     } finally {
       setChecking(false);
     }
@@ -152,8 +155,21 @@ export default function ProfilePage() {
             </p>
           )}
         </div>
-        {returnTo && user.kyc_status === "verified" && (
-          <Link className="btn primary block" href={returnTo}>{t("continueToPay")}</Link>
+        {/* Selfie de contrôle : après l'eID, avant le premier paiement (l'équipe le contrôle ensuite). */}
+        {verified && !selfieSent(user) && (
+          <div className="stack" style={{ gap: 8 }}>
+            <p className={user.selfie_status === "retake" ? "banner sand" : "small ink2"} style={{ margin: 0 }}
+              role={user.selfie_status === "retake" ? "status" : undefined}>
+              {t(user.selfie_status === "retake" ? "selfieRetake" : "selfieWhy")}
+            </p>
+            <SelfieCapture onSent={setUser} />
+          </div>
+        )}
+        {verified && user.selfie_status === "pending" && <p className="small muted" style={{ margin: 0 }}>{t("selfieSent")}</p>}
+        {returnTo && verified && selfieSent(user) && (
+          <Link className="btn primary block" href={returnTo}>
+            {t(returnTo.startsWith("/paiement/") ? "continueToPay" : "continue")}
+          </Link>
         )}
       </form>
 

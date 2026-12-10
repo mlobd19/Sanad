@@ -5,10 +5,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { useNav } from "@/components/NavLink";
 import { HouwiyetiMark } from "@/components/HouwiyetiMark";
-import { api, ApiError } from "@/lib/api";
+import { SelfieCapture } from "@/components/SelfieCapture";
+import { api, ApiError, selfieSent, type User } from "@/lib/api";
 import { useI18n, type Key } from "@/lib/i18n";
 
-type Signup = { step: string | null; nni: string; kyc_status: "none" | "verified"; full_name: string; full_name_ar: string };
+type Signup = {
+  step: string | null; nni: string; kyc_status: "none" | "verified"; full_name: string; full_name_ar: string;
+  selfie_status: User["selfie_status"];
+};
 type Outcome = "verified" | "nni_not_found" | "no_eid" | "not_verified" | "unavailable";
 type Answer = { outcome: Outcome; full_name: string; full_name_ar: string };
 
@@ -28,8 +32,9 @@ const ERRORS: Record<string, Key> = {
 
 /**
  * Inscription, étape 3 : numéro national (NNI, seul champ) → identité numérique (eID) auprès de l'ANRPTS.
- * Valide : « Bienvenue, <nom officiel> » ; pas d'eID, vérification impossible ou ANRPTS injoignable : le client
- * continue ; NNI introuvable ou déjà associé à un autre compte : à corriger.
+ * Valide : « Bienvenue, <nom officiel> », puis selfie (comparé ensuite par l'équipe à la photo d'identité de
+ * l'ANRPTS) ; pas d'eID, vérification impossible ou ANRPTS injoignable : le client continue ; NNI introuvable ou
+ * déjà associé à un autre compte : à corriger.
  */
 export default function SignupIdentityPage() {
   const { t, lang } = useI18n();
@@ -39,6 +44,7 @@ export default function SignupIdentityPage() {
   const [canContinue, setCanContinue] = useState(false);
   const [message, setMessage] = useState<{ tone: "sand" | "red"; key: Key } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selfieDone, setSelfieDone] = useState(false);
   const verified = Boolean(name);
 
   // Retour depuis l'étape 4, ou reprise : ce qui a déjà été fait reste affiché.
@@ -46,6 +52,7 @@ export default function SignupIdentityPage() {
     api<Signup>("auth/signup").then((s) => {
       setNni(s.nni);
       if (s.kyc_status === "verified") setName((lang === "ar" && s.full_name_ar) || s.full_name);
+      setSelfieDone(selfieSent(s));
       setCanContinue(Boolean(s.nni));
     }).catch(() => undefined); // le cadre (layout) s'occupe des redirections
   }, [lang]);
@@ -73,10 +80,20 @@ export default function SignupIdentityPage() {
   return (
     <div className="stack" style={{ gap: 16 }}>
       {verified ? (
-        <p className="banner green" role="status" style={{ margin: 0 }}>
-          <Icon name="check" size={20} strokeWidth={3} />
-          <strong>{t("signupWelcome", { name })}</strong>
-        </p>
+        <>
+          <p className="banner green" role="status" style={{ margin: 0 }}>
+            <Icon name="check" size={20} strokeWidth={3} />
+            <strong>{t("signupWelcome", { name })}</strong>
+          </p>
+          {selfieDone ? (
+            <p className="banner green compact" role="status" style={{ margin: 0 }}>{t("selfieSent")}</p>
+          ) : (
+            <>
+              <p className="small ink2" style={{ margin: 0 }}>{t("selfieWhy")}</p>
+              <SelfieCapture onSent={() => setSelfieDone(true)} />
+            </>
+          )}
+        </>
       ) : (
         <form className="stack" onSubmit={check} style={{ gap: 16 }}>
           <div className="field">
@@ -101,7 +118,7 @@ export default function SignupIdentityPage() {
           )}
         </form>
       )}
-      {canContinue && (
+      {canContinue && (!verified || selfieDone) && (
         <button type="button" className="btn primary block tall" onClick={() => nav.push("/inscription/code")}>
           {t("continue")}
         </button>

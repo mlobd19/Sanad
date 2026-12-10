@@ -322,6 +322,21 @@ def cancel_policy(policy: Policy, actor, reason: str) -> Policy:
     return policy
 
 
+def cancel_for_identity_fraud(customer, staff, reason: str) -> int:
+    """Identité usurpée (selfie refusé au back-office, accounts/selfie.py) : contrats du particulier payés
+    → refusés et remboursés ; actifs → résiliés, attestations révoquées. Renvoie le nombre de contrats touchés."""
+    touched = 0
+    for policy in Policy.objects.select_for_update().filter(customer=customer, company__isnull=True,
+                                                            status__in=[Policy.Status.PAID, Policy.Status.ACTIVE]):
+        if policy.status == Policy.Status.PAID:
+            _refuse(policy, actor=staff, reason=reason, refund_note="Identité non confirmée",
+                    template="policy_refused_identity")
+        else:
+            cancel_policy(policy, staff, reason)
+        touched += 1
+    return touched
+
+
 def expire_policies(today: date | None = None) -> int:
     today = today or timezone.localdate()
     return Policy.objects.filter(status=Policy.Status.ACTIVE, ends_on__lt=today).update(status=Policy.Status.EXPIRED)
