@@ -45,7 +45,7 @@ def test_number_outside_demo_prefix_is_refused_with_a_neutral_message(online_dem
     for path in ("/api/auth/phone", "/api/auth/otp/request"):
         resp = client.post(path, {"phone": REAL_PHONE, "terms_version": TERMS_VERSION}, format="json")
         assert resp.status_code == 400, path
-        assert resp.data == {"detail": "Numéro réservé à la démonstration", "code": "demo_phone_only"}
+        assert resp.data == {"detail": "Seuls les numéros de démonstration sont acceptés", "code": "demo_phone_only"}
         assert "2000" not in resp.data["detail"]  # le préfixe n'est pas dévoilé
     assert not OtpCode.objects.exists()
 

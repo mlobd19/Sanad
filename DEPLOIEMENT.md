@@ -102,7 +102,7 @@ nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'a
    aussi en continu : c'est le contrôle de santé).
 2. `https://sanad-web.onrender.com` → l'accueil. `…/robots.txt` → `Disallow: /`.
 3. Connexion particulier : numéro `20 00 00 42` (n'importe quel `20 00 xx xx`), code `DEMO_OTP_CODE`, puis
-   inscription (NNI `1234567890`, selfie, code PIN). Un autre numéro → « Numéro réservé à la démonstration ».
+   inscription (NNI `1234567890`, selfie, code PIN). Un autre numéro → « Seuls les numéros de démonstration sont acceptés ».
 4. Espace pro (`/connexion?espace=pro`) : `agent@nasr.test` (ou mar, medina, iman) ou
    `entreprise@demo.test`, mot de passe `DEMO_PASSWORD`, code `DEMO_OTP_CODE`.
 

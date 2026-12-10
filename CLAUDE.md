@@ -246,7 +246,7 @@ compile_translations` ; sinon le test des traductions échoue.
   « demo » (`notifications/backends.py` : `DemoBackend` pour les SMS, `DemoEmailBackend` pour les e-mails ; rien
   ne part, ni code ni lien dans les journaux), refusés par `production.py` hors DEMO_MODE ; codes SMS seulement
   pour les numéros `+222` + `DEMO_PHONE_PREFIX` (2000 : agents 20 00 00 01 à 04, entreprise démo 20 00 00 05),
-  sinon 400 `demo_phone_only` « Numéro réservé à la démonstration » (FR + AR, traduit par `lib/api.ts`) ; pour
+  sinon 400 `demo_phone_only` « Seuls les numéros de démonstration sont acceptés » (FR + AR, traduit par `lib/api.ts`) ; pour
   eux, code fixe `DEMO_OTP_CODE` (6 chiffres, ni suite ni répétition, obligatoire en démo en ligne, **interdit
   hors DEMO_MODE**), jamais affiché : le porteur le donne aux invités. En local (DEBUG), tous les numéros.
 - Tests : `config/settings_test.py` (DEBUG, sans démo ni `.env` local).

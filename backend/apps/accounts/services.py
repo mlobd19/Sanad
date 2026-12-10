@@ -50,7 +50,7 @@ class OtpRateLimited(ValidationError):
         super().__init__("Trop de codes demandés pour ce numéro. Réessayez dans une heure.", code="sms_rate_limited")
 
 
-DEMO_PHONE_ONLY = "Numéro réservé à la démonstration"
+DEMO_PHONE_ONLY = "Seuls les numéros de démonstration sont acceptés"
 
 
 class DemoPhoneOnly(ValidationError):
