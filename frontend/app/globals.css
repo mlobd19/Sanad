@@ -607,6 +607,10 @@ a[data-nav]:active, a[data-nav][data-pressed], .btn:not(:disabled):active, [data
 .signup-screen { display: flex; flex-direction: column; flex: 1; }
 .signup-body .pin-intro { padding-top: 0; text-align: start; }
 .signup-body .pin-entry { min-height: 76px; padding: 8px 0; gap: 8px; }
+/* Étape 4 : points et pavé centrés sur l'écran (toute la largeur, sous la pastille comprise) ; titre et
+   consigne restent alignés sur les libellés des étapes (pastille 32 px + 14 px d'écart). */
+.signup-sheet.last .signup-body { grid-column: 1 / -1; }
+.signup-sheet.last .signup-body .pin-intro { padding-inline-start: 46px; }
 /* Case des conditions : cible tactile de 44 px, liens soulignés. */
 .terms-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-weight: 500; line-height: 1.45; cursor: pointer; }
 .terms-check .check { margin-top: 1px; flex-shrink: 0; }
