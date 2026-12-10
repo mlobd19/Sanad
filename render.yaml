@@ -5,7 +5,8 @@
 # Chemin d'une requête : téléphone → Render → sanad-web (Next.js) → Render → sanad-api (Django).
 # L'offre gratuite n'a pas de réseau privé entre services : Next.js appelle Django par son adresse publique.
 #
-# Valeurs secrètes : `sync: false` (saisies dans Render à la création, jamais dans le dépôt) ou
+# Valeurs secrètes ou propres à l'installation (adresses des services) : `sync: false` (saisies dans Render,
+# jamais dans le dépôt, jamais écrasées par une synchronisation du Blueprint) ou
 # `generateValue: true` (tirées au hasard par Render).
 
 services:
@@ -48,16 +49,17 @@ services:
         value: totp
       - key: NUM_PROXIES
         value: "2"             # deux passages chez Render (avant Next.js, puis avant Django) ; Next.js n'ajoute rien
-      # Adresses : à corriger si Render a ajouté un suffixe aux noms (ex. sanad-web-x1y2.onrender.com).
-      # L'adresse publique de Django (RENDER_EXTERNAL_HOSTNAME) est ajoutée d'office à ALLOWED_HOSTS.
+      # Adresses réelles des services : Render ajoute souvent un suffixe aux noms (ex.
+      # sanad-api-qdp1.onrender.com). Jamais figées ici : saisies dans Render (DEPLOIEMENT.md, § 3 bis), et une
+      # synchronisation du Blueprint n'écrase pas une valeur `sync: false`.
       - key: DJANGO_ALLOWED_HOSTS
-        value: sanad-api.onrender.com
+        sync: false            # nom de sanad-api sans https://, ex. sanad-api-qdp1.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://sanad-web.onrender.com
+        sync: false            # adresse de sanad-web, ex. https://sanad-web-xxxx.onrender.com
       - key: ATTESTATION_VERIFY_BASE_URL
-        value: https://sanad-web.onrender.com/v/
+        sync: false            # adresse de sanad-web + /v/, ex. https://sanad-web-xxxx.onrender.com/v/
       - key: PORTAL_BASE_URL
-        value: https://sanad-web.onrender.com
+        sync: false            # adresse de sanad-web, ex. https://sanad-web-xxxx.onrender.com
       - key: PAYMENT_PROVIDERS
         value: simulated
       - key: SIMULATED_CALLBACK_SECRET
@@ -83,7 +85,8 @@ services:
     autoDeploy: false
     envVars:
       - key: BACKEND_URL
-        sync: false            # https://sanad-api.onrender.com : lue AU BUILD (rewrites figés), redéployer si elle change
+        sync: false            # adresse de sanad-api, ex. https://sanad-api-qdp1.onrender.com : lue AU BUILD
+                               # (rewrites figés), redéployer sanad-web si elle change
       - key: DEMO_MODE
         value: "1"             # noindex sur toute l'app (lu au build)
       - key: NODE_VERSION

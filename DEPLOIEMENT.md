@@ -65,7 +65,14 @@ Tout est décrit dans [`render.yaml`](render.yaml) (Blueprint), à la racine du 
    |---|---|---|
    | `DEMO_PASSWORD` | sanad-api | mot de passe des comptes démo (agents, équipe, entreprise), **12 caractères au moins** |
    | `DEMO_OTP_CODE` | sanad-api | code SMS fixe des numéros de démonstration : 6 chiffres, ni suite (123456), ni répétition (121212, 111111) |
-   | `BACKEND_URL` | sanad-web | `https://sanad-api.onrender.com` (adresse publique de Django, sans `/` final) |
+   | `DJANGO_ALLOWED_HOSTS` | sanad-api | adresse de sanad-api **sans** `https://` (§ 3 bis) |
+   | `CSRF_TRUSTED_ORIGINS` | sanad-api | adresse de sanad-web, avec `https://`, sans `/` final |
+   | `ATTESTATION_VERIFY_BASE_URL` | sanad-api | adresse de sanad-web suivie de `/v/` |
+   | `PORTAL_BASE_URL` | sanad-api | adresse de sanad-web, avec `https://`, sans `/` final |
+   | `BACKEND_URL` | sanad-web | adresse de sanad-api, avec `https://`, sans `/` final |
+
+   Les adresses réelles ne sont connues qu'une fois les services créés : à la création, saisissez
+   `sanad-api.onrender.com` / `https://sanad-web.onrender.com`, puis corrigez-les au § 3 bis.
 
    Pour tirer un code au hasard : `python3 -c "import secrets; print(f'{secrets.randbelow(10**6):06d}')"`
    (recommencez si `production.py` le juge trop simple). Gardez `DEMO_PASSWORD` et `DEMO_OTP_CODE` dans un
@@ -82,25 +89,46 @@ démarrage) et `SIMULATED_CALLBACK_SECRET`. Si `ATTESTATION_SIGNING_KEY` était 
 python3 -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 ```
 
-### Si Render a ajouté un suffixe aux adresses
+## 3 bis. Reporter les adresses réelles des services
 
-Si `sanad-api` ou `sanad-web` était déjà pris, Render choisit par exemple `sanad-web-x1y2.onrender.com`. Dans
-ce cas, corrigez (service › Environment) :
+Render ajoute souvent un suffixe au nom d'un service (le nom court est pris par un autre client) : par exemple
+`https://sanad-api-qdp1.onrender.com`. Aucune adresse n'est donc figée dans `render.yaml` : les cinq variables
+ci-dessous sont en `sync: false`, et **une synchronisation du Blueprint n'écrase jamais les valeurs saisies**.
 
-- sur `sanad-api` : `CSRF_TRUSTED_ORIGINS`, `ATTESTATION_VERIFY_BASE_URL`, `PORTAL_BASE_URL` (adresse de
-  `sanad-web`) et `DJANGO_ALLOWED_HOSTS` (adresse de `sanad-api` ; elle est de toute façon ajoutée d'office
-  par `RENDER_EXTERNAL_HOSTNAME`) ;
-- sur `sanad-web` : `BACKEND_URL`, puis **Manual Deploy** : cette adresse est lue **pendant le build**
-  (les rewrites de `next.config.ts` y sont figés), un simple redémarrage ne suffit pas.
+**Où lire l'adresse** : Dashboard Render › cliquez sur le service (`sanad-api`, puis `sanad-web`) › l'adresse
+`https://….onrender.com` est affichée en haut de la page, sous le nom du service (cliquable, avec un bouton pour
+la copier).
+
+**Où la reporter** : service › **Environment** › modifier la valeur › **Save Changes**.
+
+| Service à modifier | Variable | Exemple (avec les adresses réelles) |
+|---|---|---|
+| sanad-api | `DJANGO_ALLOWED_HOSTS` | `sanad-api-qdp1.onrender.com` |
+| sanad-api | `CSRF_TRUSTED_ORIGINS` | `https://sanad-web-xxxx.onrender.com` |
+| sanad-api | `ATTESTATION_VERIFY_BASE_URL` | `https://sanad-web-xxxx.onrender.com/v/` |
+| sanad-api | `PORTAL_BASE_URL` | `https://sanad-web-xxxx.onrender.com` |
+| sanad-web | `BACKEND_URL` | `https://sanad-api-qdp1.onrender.com` |
+
+Puis, dans cet ordre :
+
+1. `sanad-api` : Render redémarre le service à l'enregistrement (sinon **Manual Deploy** › *Restart service*).
+   L'adresse de sanad-api est de toute façon ajoutée d'office aux hôtes autorisés (`RENDER_EXTERNAL_HOSTNAME`).
+2. `sanad-web` : **Manual Deploy** › *Deploy latest commit* (ou *Clear build cache & deploy*). `BACKEND_URL` est
+   lue **pendant le build** (les rewrites de `next.config.ts` y sont figés) : un simple redémarrage ne suffit pas.
+
+Blueprint créé avant ce changement (adresses alors écrites dans `render.yaml`) : les variables existantes gardent
+leur valeur à la synchronisation ; corrigez-les simplement comme ci-dessus.
+
+Dans la suite de ce document, `<api>` désigne l'adresse de sanad-api et `<web>` celle de sanad-web.
 
 Les deux services sont en `autoDeploy: false` : un push sur `main` ne change pas la démo. Pour publier une
 nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'abord `sanad-api`, puis `sanad-web`).
 
 ## 4. Vérifier la démo
 
-1. `https://sanad-api.onrender.com/api/health` → `{"status": "ok", "database": "ok"}` (Render l'appelle
+1. `<api>/api/health` → `{"status": "ok", "database": "ok"}` (Render l'appelle
    aussi en continu : c'est le contrôle de santé).
-2. `https://sanad-web.onrender.com` → l'accueil. `…/robots.txt` → `Disallow: /`.
+2. `<web>` → l'accueil. `…/robots.txt` → `Disallow: /`.
 3. Connexion particulier : numéro `20 00 00 42` (n'importe quel `20 00 xx xx`), code `DEMO_OTP_CODE`, puis
    inscription (NNI `1234567890`, selfie, code PIN). Un autre numéro → « Seuls les numéros de démonstration sont acceptés ».
 4. Espace pro (`/connexion?espace=pro`) : `agent@nasr.test` (ou mar, medina, iman) ou
@@ -108,7 +136,7 @@ nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'a
 
 ## 5. Premier accès au back-office
 
-1. Ouvrez `https://sanad-web.onrender.com/admin/`.
+1. Ouvrez `<web>/admin/`.
 2. Téléphone `30 00 00 00` (compte équipe démo, jamais superutilisateur), mot de passe `DEMO_PASSWORD`.
 3. **Premier accès** : un QR code s'affiche. Scannez-le avec une application d'authentification (Google
    Authenticator, Microsoft Authenticator, 1Password…), puis saisissez le code à 6 chiffres. Les accès

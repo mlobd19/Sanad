@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 
 PO = Path(settings.BASE_DIR) / "locale" / "ar" / "LC_MESSAGES" / "django.po"
 
@@ -49,10 +49,7 @@ class Command(BaseCommand):
         parser.add_argument("--missing", action="store_true", help="Lister les textes sans traduction arabe.")
 
     def handle(self, *args, missing=False, **options):
-        try:
-            import polib
-        except ImportError as exc:  # dépendance de développement
-            raise CommandError("pip install -r requirements-dev.txt (polib)") from exc
+        import polib  # requirements.txt : la commande tourne aussi à la construction de l'image Docker
         po = polib.pofile(str(PO))
         translated = {e.msgid for e in po if e.msgstr}
         todo = sorted(source_messages() - translated)
