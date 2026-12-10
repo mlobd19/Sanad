@@ -356,7 +356,8 @@ compile_translations` ; sinon le test des traductions échoue.
   numéros d'assistance fictifs.
   Agents démo `agent@<code>.test` (`+22220000001` à `+22220000004`), mot de
   passe = `DEMO_PASSWORD`, posé **uniquement en DEMO_MODE** (jamais en dur dans
-  le code). Compte équipe démo : groupe « Équipe Sanad », jamais superutilisateur. Registre eID
+  le code). Compte équipe démo : groupe « Équipe Sanad », jamais superutilisateur (droits métier remis à chaque `migrate`,
+  `backoffice/permissions.py` : une nouvelle table est ouverte à l'équipe sans relancer `seed_demo`). Registre eID
   simulé : NNI `1234567890` = « Sidi Mohamed » / « سيدي محمد », `111…` NNI
   introuvable, `000…` pas d'eID valide (voyage : voyageur sans eID, nom déclaré), `999…` injoignable,
   tout autre NNI à 10 chiffres valide avec un nom

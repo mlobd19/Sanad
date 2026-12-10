@@ -61,6 +61,22 @@ def test_team_member_uses_backoffice_without_being_superuser(team_member):
     assert client.get("/admin/").status_code == 200
     assert client.get("/admin/companies/company/").status_code == 200
     assert client.get("/admin/auth/group/").status_code == 403  # groupes et permissions : superutilisateur
+    assert client.get("/admin/accounts/identityselfie/?status__exact=pending").status_code == 200
+
+
+def test_staff_group_gets_new_tables_rights_at_each_migrate(team_member):
+    """Bug : le groupe n'était mis à jour que par seed_demo ; la page des selfies (table ajoutée ensuite)
+    répondait 403 à l'équipe. Chaque migrate remet les droits métier au groupe."""
+    from django.contrib.auth.models import Group
+    from django.core.management.sql import emit_post_migrate_signal
+
+    group = Group.objects.get(name="Équipe Sanad")
+    group.permissions.clear()  # état d'une base dont le groupe date d'avant la table des selfies
+    emit_post_migrate_signal(verbosity=0, interactive=False, db="default")
+
+    assert team_member.has_perm("accounts.view_identityselfie")
+    assert Group.objects.get(name="Équipe Sanad").permissions.filter(codename="change_identityselfie").exists()
+    assert not group.permissions.filter(content_type__app_label="audit", codename__startswith="change_").exists()
 
 
 def test_team_member_cannot_grant_himself_more_rights(team_member):

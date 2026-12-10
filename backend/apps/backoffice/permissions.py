@@ -11,10 +11,12 @@ BUSINESS_APPS = ("accounts", "companies", "catalog", "policies", "payments", "at
 READ_ONLY_APPS = ("audit",)
 
 
-def staff_group() -> Group:
-    """Crée (ou met à jour) le groupe et lui donne les permissions métier."""
-    group, _ = Group.objects.get_or_create(name=STAFF_GROUP)
-    perms = Permission.objects.filter(content_type__app_label__in=BUSINESS_APPS) | Permission.objects.filter(
+def staff_group(using: str = "default") -> Group:
+    """Crée (ou met à jour) le groupe et lui donne les permissions métier. Appelé aussi après chaque
+    migrate (apps.py) : les tables ajoutées ensuite sont couvertes sans relancer seed_demo."""
+    group, _ = Group.objects.using(using).get_or_create(name=STAFF_GROUP)
+    permissions = Permission.objects.using(using)
+    perms = permissions.filter(content_type__app_label__in=BUSINESS_APPS) | permissions.filter(
         content_type__app_label__in=READ_ONLY_APPS, codename__startswith="view_")
     group.permissions.set(perms)
     return group
