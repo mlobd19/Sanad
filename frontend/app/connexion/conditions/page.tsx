@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { Link } from "@/components/NavLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
@@ -66,8 +66,8 @@ function TermsUpdate() {
             <label className="terms-check">
               <input type="checkbox" className="check" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
               <span>
-                {t("termsAcceptBefore")} <NextLink href="/conditions">{t("termsLink")}</NextLink>
-                {t("termsAcceptMiddle")}<NextLink href="/confidentialite">{t("privacyLink")}</NextLink>
+                {t("termsAcceptBefore")} <Link href="/conditions">{t("termsLink")}</Link>
+                {t("termsAcceptMiddle")}<Link href="/confidentialite">{t("privacyLink")}</Link>
               </span>
             </label>
           </div>

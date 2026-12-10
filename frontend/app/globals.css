@@ -500,6 +500,35 @@ html[dir="rtl"]::view-transition-new(.nav-back) { --nav-from: var(--nav-shift); 
   .carousel-dots span { transition: none; }
 }
 
+/* --- Retour immédiat pendant un changement d'écran (components/NavLink.tsx, components/NavProgress.tsx) --
+   1. Le lien ou le bouton touché réagit tout de suite (:active) et reste « appuyé » (data-pressed) jusqu'à
+      l'arrivée du nouvel écran ; retour à l'état normal en fondu de 150 ms.
+   2. Après 150 ms sans nouvel écran : fine barre indéterminée --green sous la barre du haut (en haut de
+      l'écran sans barre du haut), retirée dès l'arrivée. Sens de défilement inversé en arabe. */
+a[data-nav], .btn { transition: transform 150ms ease-out, opacity 150ms ease-out; }
+a[data-nav]:active, a[data-nav][data-pressed], .btn:not(:disabled):active, [data-pressed]:is(button, .btn) {
+  transform: scale(0.97); opacity: 0.82; transition: none;
+}
+.nav-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 200; overflow: hidden; pointer-events: none;
+  opacity: 0; animation: nav-progress-in 1ms linear 150ms forwards;
+}
+.nav-progress.docked { position: absolute; top: auto; bottom: -2px; } /* sur la bordure de la barre du haut */
+.nav-progress::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: var(--green);
+  animation: nav-progress-slide 1.1s ease-in-out infinite;
+}
+[dir="rtl"] .nav-progress::before { animation-name: nav-progress-slide-rtl; }
+@keyframes nav-progress-in { to { opacity: 1; } }
+@keyframes nav-progress-slide { from { translate: -100% 0; } to { translate: 250% 0; } }
+@keyframes nav-progress-slide-rtl { from { translate: 250% 0; } to { translate: -100% 0; } }
+/* « Réduire les animations » : aucune barre, seulement l'état appuyé (sans réduction de taille). */
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress { display: none; }
+  a[data-nav], .btn { transition: none; }
+  a[data-nav]:active, a[data-nav][data-pressed], .btn:not(:disabled):active, [data-pressed]:is(button, .btn) { transform: none; }
+}
+
 /* --- Code PIN des particuliers (components/SecurePinPad.tsx, app/connexion/code) ------------------------ */
 .pin-head { padding: 20px 24px 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; }
 .pin-head .head-actions { align-self: stretch; }

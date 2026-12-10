@@ -1,9 +1,8 @@
 "use client";
 
-import NextLink from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { useNav } from "@/components/NavLink";
+import { Link, useNav } from "@/components/NavLink";
 import { PhoneInput } from "@/components/PhoneInput";
 import { ErrorLine } from "@/components/Shell";
 import { api, ApiError } from "@/lib/api";
@@ -61,8 +60,8 @@ export default function SignupPhonePage() {
           <input type="checkbox" className="check" required checked={accepted}
             onChange={(e) => { setAccepted(e.target.checked); remember(phone, e.target.checked); }} />
           <span>
-            {t("termsAcceptBefore")} <NextLink href="/conditions">{t("termsLink")}</NextLink>
-            {t("termsAcceptMiddle")}<NextLink href="/confidentialite">{t("privacyLink")}</NextLink>
+            {t("termsAcceptBefore")} <Link href="/conditions">{t("termsLink")}</Link>
+            {t("termsAcceptMiddle")}<Link href="/confidentialite">{t("privacyLink")}</Link>
           </span>
         </label>
       </div>

@@ -7,9 +7,11 @@ import { useI18n } from "@/lib/i18n";
 
 import { Icon } from "./Icon";
 import { Link } from "./NavLink";
+import { NavProgress } from "./NavProgress";
 
 /** Barre du haut, rendue une seule fois par le layout de l'app client (app/(client)/layout.tsx).
- *  Nom de transition fixe : elle ne glisse pas avec l'écran (app/globals.css). */
+ *  Nom de transition fixe : elle ne glisse pas avec l'écran (app/globals.css). La barre de progression
+ *  d'un changement d'écran s'affiche contre son bord inférieur. */
 export function TopBar({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
   const { t } = useI18n();
   return (
@@ -23,6 +25,7 @@ export function TopBar({ title, back, children }: { title: string; back?: string
         <h1>{title}</h1>
       </div>
       {children}
+      <NavProgress docked />
     </header>
   );
 }

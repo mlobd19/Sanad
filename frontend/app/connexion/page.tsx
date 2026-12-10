@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { StackedLogo } from "@/components/Logo";
 import { ThemeIconButton } from "@/components/ThemeChoice";
-import { useNav } from "@/components/NavLink";
+import { Link, useNav } from "@/components/NavLink";
 import { OtpLogin, type OtpResult } from "@/components/OtpLogin";
 import { ProLoginForm } from "@/components/ProAuth";
 import { LanguageButton } from "@/components/LanguageButton";

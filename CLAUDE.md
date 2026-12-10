@@ -178,6 +178,11 @@ compile_translations` ; sinon le test des traductions échoue.
     `components/NavLink.tsx` (le sens est calculé) ; `useNav().push` seulement après une action
     (paiement, formulaire). Nouvel écran client : l'ajouter à `lib/screens.ts`. Un écran qui
     remplace la barre du haut (contrat assuré) : `useHideTopBar`.
+  - **Retour pendant un changement d'écran** (`components/NavProgress.tsx`, `lib/navProgress.ts`, partout où
+    passent `Link` et `useNav().push` de `components/NavLink.tsx`, jamais `next/link` directement) : le lien
+    ou le bouton touché reste « appuyé » (`data-pressed`) jusqu'à l'arrivée du nouvel écran, un second toucher
+    ne relance rien ; après 150 ms sans nouvel écran, fine barre indéterminée `--green` sous la barre du haut
+    (en haut de l'écran sans barre du haut), sens inversé en arabe ; aucune barre avec « réduire les animations ».
   - **Accueil client** (`app/(client)/page.tsx`) : contrats en cours (actifs, payés, brouillons)
     en **carrousel horizontal** pour que « Souscrire une assurance » reste visible sans défiler
     (vérifié à 390 × 844 et 360 × 740). Défilement natif en CSS (`.carousel` : `scroll-snap`,

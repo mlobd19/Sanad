@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { FormValidation } from "@/components/FormValidation";
+import { NavProgress } from "@/components/NavProgress";
 import { I18nProvider, LANG_BOOT_SCRIPT } from "@/lib/i18n";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
@@ -59,6 +60,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <I18nProvider>
           {/* Messages d'erreur des champs dans la langue de l'app (pas la bulle du navigateur). */}
           <FormValidation />
+          {/* Barre de progression d'un changement d'écran (en haut de l'écran quand il n'y a pas de barre du haut). */}
+          <NavProgress />
           {children}
         </I18nProvider>
       </body>
