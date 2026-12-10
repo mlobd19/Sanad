@@ -76,3 +76,18 @@ def test_real_payment_is_never_confirmed_by_the_app(customer_client, demo_mode):
     policy, pay = buy(customer_client, provider="sedad")
     demo_mode.DEMO_MODE = False  # Sedad redevient l'opérateur réel (adaptateur non écrit)
     assert customer_client.post(f"/api/payments/{pay['payment_id']}/simulate-confirm").status_code == 404
+
+
+@pytest.mark.django_db
+def test_select_for_update_outside_a_transaction_fails_like_postgresql():
+    """Garde-fou des tests (conftest) : sans lui, un @transaction.atomic oublié passait sous SQLite et donnait
+    une erreur 500 au paiement sur PostgreSQL (démo Render)."""
+    from django.db import transaction
+    from django.db.transaction import TransactionManagementError
+
+    from apps.catalog.models import Insurer
+
+    with pytest.raises(TransactionManagementError):
+        list(Insurer.objects.select_for_update())
+    with transaction.atomic():
+        list(Insurer.objects.select_for_update())

@@ -16,12 +16,12 @@ from .providers import InvalidCallback, get_provider
 logger = logging.getLogger("payments")
 
 
-@transaction.atomic
 def _payer(payer_phone: str) -> str:
     """Numéro qui paie (facultatif) : forme +222XXXXXXXX, ou ValidationError s'il est invalide."""
     return normalize_phone(payer_phone) if (payer_phone or "").strip() else ""
 
 
+@transaction.atomic
 def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: str = "") -> tuple[Payment, str]:
     policy = Policy.objects.select_for_update().get(pk=policy.pk)
     if policy.customer_id != customer.pk:

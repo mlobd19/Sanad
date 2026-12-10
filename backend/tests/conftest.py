@@ -30,6 +30,27 @@ def _settings(settings, tmp_path):
     MemoryBackend.outbox.clear()
 
 
+@pytest.fixture(autouse=True)
+def _select_for_update_needs_a_transaction(monkeypatch):
+    """Comme PostgreSQL (production, démo Render) : select_for_update() hors transaction est refusé.
+
+    SQLite l'ignore, et chaque test tourne déjà dans une transaction ouverte par pytest-django : sans ce
+    garde-fou, un @transaction.atomic oublié passe les tests et donne une erreur 500 en ligne. Seules comptent
+    les transactions ouvertes par le code (celles du test portent _from_testcase)."""
+    from django.db import connection
+    from django.db.models import QuerySet
+    from django.db.transaction import TransactionManagementError
+
+    original = QuerySet.select_for_update
+
+    def select_for_update(self, *args, **kwargs):
+        if not any(not getattr(block, "_from_testcase", False) for block in connection.atomic_blocks):
+            raise TransactionManagementError("select_for_update cannot be used outside of a transaction.")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(QuerySet, "select_for_update", select_for_update)
+
+
 @pytest.fixture
 def demo(db):
     call_command("seed_demo", verbosity=0)
