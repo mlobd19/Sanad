@@ -31,7 +31,9 @@ TIERS, TOUS = "tiers-etendu", "tous-risques"
 
 # Comptes démo : seulement avec DEMO_MODE ; mot de passe lu dans DEMO_PASSWORD (jamais dans le code).
 DEMO_STAFF_PHONE = "+22230000000"  # back-office (DEMO_MODE)
-DEMO_COMPANY_NIF, DEMO_COMPANY_EMAIL, DEMO_COMPANY_PHONE = "DEMO00001", "entreprise@demo.test", "+22240000001"
+# Numéros des comptes démo qui reçoivent un code SMS : préfixe de démonstration (DEMO_PHONE_PREFIX, 2000), seul
+# accepté par la démo en ligne. Le compte équipe se connecte au back-office avec l'application d'authentification.
+DEMO_COMPANY_NIF, DEMO_COMPANY_EMAIL, DEMO_COMPANY_PHONE = "DEMO00001", "entreprise@demo.test", "+22220000005"
 RC_DEMO_PREMIUM = 10000  # identique partout : tarif RC homologué (montant fictif)
 
 # slug, nom court, raison sociale, n° agent démo, primes fictives {formule: prime annuelle de base}
@@ -127,7 +129,8 @@ class Command(BaseCommand):
         if settings.DEMO_MODE:
             self._demo_staff_and_company()
             self.stdout.write(
-                f"Back-office (démo) : {DEMO_STAFF_PHONE} puis code SMS · Entreprise démo vérifiée : {DEMO_COMPANY_EMAIL}"
+                f"Back-office (démo) : {DEMO_STAFF_PHONE}, mot de passe puis application d'authentification "
+                f"(code SMS en local) · Entreprise démo vérifiée : {DEMO_COMPANY_EMAIL}"
             )
             if demo_password():
                 self.stdout.write("Mot de passe des comptes démo : la valeur de DEMO_PASSWORD.")
@@ -193,6 +196,9 @@ class Command(BaseCommand):
         if admin is None:
             admin = User.objects.create_user(DEMO_COMPANY_PHONE, role=User.Role.COMPANY_MEMBER,
                                              email=DEMO_COMPANY_EMAIL, full_name="Admin Entreprise démo")
+        if admin.phone != DEMO_COMPANY_PHONE:  # ancien numéro hors du préfixe de démonstration
+            admin.phone = DEMO_COMPANY_PHONE
+            admin.save(update_fields=["phone"])
         if demo_password() and not admin.has_usable_password():
             admin.set_password(demo_password())
             admin.save()

@@ -29,6 +29,8 @@ export const metadata: Metadata = {
     apple: v("/apple-touch-icon.png"), // iOS ne lit pas le SVG : PNG 180 px
   },
   appleWebApp: { capable: true, title: "Sanad", statusBarStyle: "default" },
+  // Démonstration (DEMO_MODE=1 au build) : jamais dans les résultats des moteurs de recherche.
+  ...(process.env.DEMO_MODE === "1" ? { robots: { index: false, follow: false } } : {}),
 };
 
 export const viewport: Viewport = {

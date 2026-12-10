@@ -245,6 +245,8 @@ const fr = {
   // Divers
   loading: "Chargement…",
   error: "Une erreur est survenue.",
+  // Démo en ligne : codes SMS réservés aux numéros de démonstration (code API demo_phone_only)
+  demoPhoneOnly: "Numéro réservé à la démonstration",
   // Validation des champs (remplace la bulle du navigateur, qui suit la langue du système)
   fieldRequired: "Ce champ est obligatoire.",
   fieldEmail: "Saisissez une adresse email valide, par exemple nom@entreprise.mr.",
@@ -853,6 +855,7 @@ const ar: Record<Key, string> = {
   kycBeforeSelfie: "تحقق أولا من هويتك برقمك الوطني.",
   loading: "جار التحميل…",
   error: "حدث خطأ.",
+  demoPhoneOnly: "رقم مخصص للعرض التجريبي",
   fieldRequired: "هذا الحقل مطلوب.",
   fieldEmail: "أدخل بريدًا إلكترونيًا صحيحًا، مثل nom@entreprise.mr.",
   fieldTooShort: "أدخل {n} أحرف على الأقل.",
@@ -1236,6 +1239,12 @@ export const LANG_BOOT_SCRIPT =
   `try{if(localStorage.getItem("${LANG_KEY}")==="ar"){var d=document.documentElement;d.lang="ar";d.dir="rtl"}}catch(e){}`;
 
 const LOCALES: Record<Lang, string> = { fr: "fr-FR", ar: "ar-MR" };
+
+/** Texte hors composant (ex. lib/api.ts) : dans la langue posée sur <html> (LANG_BOOT_SCRIPT, I18nProvider). */
+export function textFor(key: Key): string {
+  const lang: Lang = typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar" : "fr";
+  return dictionaries[lang][key];
+}
 
 /**
  * Remplit un texte avec ses variables. Texte qui dépend d'un nombre : formes « catégorie: texte »

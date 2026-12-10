@@ -50,6 +50,11 @@ class CustomerOnly:
             self.permission_denied(request, message="Réservé aux comptes particuliers.")
 
 
+def login_error(exc: LoginError) -> Response:
+    """Refus de connexion : message, et son code quand l'app le traduit (ex. demo_phone_only)."""
+    return Response({"detail": str(exc), **({"code": exc.code} if exc.code else {})}, status=400)
+
+
 def error(exc: DjangoValidationError, status: int = 400) -> Response:
     return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=status)
 
@@ -118,7 +123,7 @@ class ProLoginView(APIView):
         try:
             challenge, phone = services.pro_login(request.data.get("email", ""), request.data.get("password", ""))
         except LoginError as exc:
-            return Response({"detail": str(exc)}, status=400)
+            return login_error(exc)
         return Response({"challenge": challenge, "phone": phone, "detail": "Code envoyé par SMS."})
 
 
@@ -133,7 +138,7 @@ class ProVerifyView(APIView):
         try:
             user = services.pro_verify(request.data.get("challenge", ""), request.data.get("code", ""))
         except LoginError as exc:
-            return Response({"detail": str(exc)}, status=400)
+            return login_error(exc)
         return Response({"token": issue_token(user, request), "user": UserSerializer(user).data})
 
 

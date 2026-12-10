@@ -50,7 +50,18 @@ DEBUG = env_bool("DJANGO_DEBUG", False)
 # Distinct de DEBUG ; ne lève aucune autre protection de production.
 DEMO_MODE = env_bool("DEMO_MODE", False)
 DEMO_PASSWORD = env("DEMO_PASSWORD", "")  # mot de passe des comptes démo : jamais dans le code
+# Démo en ligne : codes SMS seulement pour les numéros qui commencent par ce préfixe (après +222 : 2000 =
+# 20 00 00 01…), avec un code fixe donné aux personnes invitées (jamais affiché, jamais dans le dépôt).
+DEMO_PHONE_PREFIX = env("DEMO_PHONE_PREFIX", "2000")
+DEMO_OTP_CODE = env("DEMO_OTP_CODE", "")
+# Restriction aux numéros de démonstration : démo en ligne (DEMO_MODE sans DEBUG). En local (DEBUG), tous les
+# numéros restent possibles, codes dans la console.
+DEMO_PHONES_ONLY = DEMO_MODE and not DEBUG
 ALLOWED_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
+# Render : adresse publique du service Django (posée par Render). Next.js relaie /api, /admin… vers elle
+# (BACKEND_URL) et l'en-tête Host porte alors ce nom.
+if env("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(env("RENDER_EXTERNAL_HOSTNAME"))
 # Le back-office est servi à travers l'app (http://localhost:3000/admin/) : son origine doit être acceptée
 # par la protection CSRF du formulaire de connexion. En production : https://<domaine>.
 CSRF_TRUSTED_ORIGINS = [o for o in env("CSRF_TRUSTED_ORIGINS", "http://localhost:3000").split(",") if o]
@@ -76,7 +87,13 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # /api/health répondue avant tout : le contrôle de l'hébergeur n'envoie pas forcément un Host autorisé
+    # ni HTTPS (sinon 400 ou redirection, et le service passerait pour arrêté).
+    "config.middleware.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Fichiers statiques du back-office servis par Django lui-même (gunicorn), sans serveur à part.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "config.middleware.NoIndexMiddleware",  # démo : jamais référencée par les moteurs de recherche
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -132,6 +149,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # En ligne : noms avec empreinte et fichiers compressés (collectstatic à la construction de l'image, qui
+    # tourne en DJANGO_DEBUG=1 avec DJANGO_STATIC_MANIFEST=1 pour produire le manifeste lu en production).
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+                    if env_bool("DJANGO_STATIC_MANIFEST", not DEBUG)
+                    else "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", BASE_DIR / "media"))
 # Pièces d'identité : hors de MEDIA_ROOT, jamais servies publiquement (voir accounts/storage.py).

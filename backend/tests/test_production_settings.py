@@ -1,4 +1,5 @@
 """Production sûre même si une variable est oubliée : un test par refus de démarrage."""
+import base64
 import os
 import subprocess
 import sys
@@ -23,9 +24,11 @@ def good_conf(**overrides) -> dict:
         "IDENTITY_PROVIDER": "simulated",
         "BACKOFFICE_2FA": "totp",
         "NUM_PROXIES_EXPLICIT": True,
-        "ATTESTATION_SIGNING_KEY": "graine",
+        "ATTESTATION_SIGNING_KEY": base64.b64encode(b"k" * 32).decode(),
         "DEMO_MODE": True,  # seul fournisseur prêt aujourd'hui : le simulateur, permis en démonstration
         "DEMO_PASSWORD": "Mot-de-passe-demo-2026",
+        "DEMO_OTP_CODE": "482915",
+        "DEMO_PHONE_PREFIX": "2000",
     }
     conf.update(overrides)
     return conf
@@ -74,6 +77,40 @@ def test_refuses_console_email_backend(backend):
     assert refused(good_conf(EMAIL_BACKEND=backend), "EMAIL_BACKEND")
 
 
+# Démo en ligne : rien ne part (backends « demo »), accepté seulement en DEMO_MODE.
+
+DEMO_SMS = "apps.notifications.backends.DemoBackend"
+DEMO_EMAIL = "apps.notifications.backends.DemoEmailBackend"
+
+
+def test_demo_backends_accepted_in_demo_mode():
+    assert production_errors(good_conf(NOTIFICATION_BACKEND=DEMO_SMS, EMAIL_BACKEND=DEMO_EMAIL)) == []
+
+
+def test_demo_backends_refused_outside_demo_mode():
+    conf = good_conf(DEMO_MODE=False, DEMO_OTP_CODE="", NOTIFICATION_BACKEND=DEMO_SMS, EMAIL_BACKEND=DEMO_EMAIL)
+    assert refused(conf, "NOTIFICATION_BACKEND « demo »")
+    assert refused(conf, "EMAIL_BACKEND « demo »")
+
+
+def test_fixed_sms_code_refused_outside_demo_mode():
+    assert refused(good_conf(DEMO_MODE=False), "DEMO_OTP_CODE (code SMS fixe) est interdit hors DEMO_MODE")
+
+
+def test_demo_mode_online_requires_a_fixed_sms_code():
+    assert refused(good_conf(DEMO_OTP_CODE=""), "DEMO_OTP_CODE")
+
+
+@pytest.mark.parametrize("code", ["123456", "654321", "000000", "121212", "123123", "12345", "abcdef", "4829150"])
+def test_refuses_trivial_or_malformed_demo_sms_code(code):
+    assert refused(good_conf(DEMO_OTP_CODE=code), "DEMO_OTP_CODE")
+
+
+@pytest.mark.parametrize("prefix", ["", "2", "20a0", "20000000"])
+def test_refuses_invalid_demo_phone_prefix(prefix):
+    assert refused(good_conf(DEMO_PHONE_PREFIX=prefix), "DEMO_PHONE_PREFIX")
+
+
 # --- Paiement ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("provider", ["bankily", "masrvi", "sedad", "inconnu"])
@@ -118,6 +155,18 @@ def test_totp_is_mandatory_for_the_backoffice_in_production(method):
 
 def test_refuses_missing_signing_key():
     assert refused(good_conf(ATTESTATION_SIGNING_KEY=""), "ATTESTATION_SIGNING_KEY")
+
+
+@pytest.mark.parametrize("key", ["graine", base64.b64encode(b"k" * 16).decode()])
+def test_refuses_signing_key_that_is_not_32_bytes(key):
+    assert refused(good_conf(ATTESTATION_SIGNING_KEY=key), "ATTESTATION_SIGNING_KEY")
+
+
+def test_accepts_signing_key_generated_by_the_host():
+    # Render (generateValue) : 256 bits en base64, standard ou base64url.
+    seed = bytes(range(250, 256)) * 5 + b"\xfb\xff"
+    for key in (base64.b64encode(seed).decode(), base64.urlsafe_b64encode(seed).decode().rstrip("=")):
+        assert production_errors(good_conf(ATTESTATION_SIGNING_KEY=key)) == [], key
 
 
 @pytest.mark.parametrize("password", ["", "court"])

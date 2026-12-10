@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.env.demo
 db.sqlite3
 backend/media/
 backend/private_media/

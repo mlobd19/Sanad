@@ -1,0 +1,11 @@
+# Image Docker du backend : ni environnement local, ni données, ni secrets.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+db.sqlite3
+media/
+private_media/
+staticfiles/
+logos/
+.env

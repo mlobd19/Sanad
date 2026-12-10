@@ -68,6 +68,7 @@ def signup(*, legal_name: str, nif: str, rc_number: str, address: str, full_name
     """1re étape : crée l'entreprise et son administrateur (inactif), envoie un code SMS."""
     email = (email or "").strip().lower()
     phone = normalize_phone(phone)
+    accounts.require_demo_phone(phone)  # démo en ligne : avant de créer quoi que ce soit
     nif = normalize_identifier(nif)
     if not (legal_name or "").strip() or not (full_name or "").strip() or not email:
         raise ValidationError("Raison sociale, nom de l'administrateur et email sont obligatoires.")

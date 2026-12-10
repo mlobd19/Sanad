@@ -242,13 +242,31 @@ compile_translations` ; sinon le test des traductions échoue.
   application d'authentification du back-office…). Toute nouvelle variable indispensable y ajoute sa règle et
   son test (`tests/test_production_settings.py`).
 - **DEMO_MODE** (distinct de DEBUG) : simulateurs, comptes démo, `reset_demo`.
-  Ne lève aucune autre protection.
+  Ne lève aucune autre protection. **Démo en ligne** (DEMO_MODE sans DEBUG, `DEMO_PHONES_ONLY`) : envois
+  « demo » (`notifications/backends.py` : `DemoBackend` pour les SMS, `DemoEmailBackend` pour les e-mails ; rien
+  ne part, ni code ni lien dans les journaux), refusés par `production.py` hors DEMO_MODE ; codes SMS seulement
+  pour les numéros `+222` + `DEMO_PHONE_PREFIX` (2000 : agents 20 00 00 01 à 04, entreprise démo 20 00 00 05),
+  sinon 400 `demo_phone_only` « Numéro réservé à la démonstration » (FR + AR, traduit par `lib/api.ts`) ; pour
+  eux, code fixe `DEMO_OTP_CODE` (6 chiffres, ni suite ni répétition, obligatoire en démo en ligne, **interdit
+  hors DEMO_MODE**), jamais affiché : le porteur le donne aux invités. En local (DEBUG), tous les numéros.
 - Tests : `config/settings_test.py` (DEBUG, sans démo ni `.env` local).
+- **Hébergement de la démo : Render, offre gratuite** (`render.yaml`, mode d'emploi dans `DEPLOIEMENT.md`) :
+  `sanad-web` (Next.js) et `sanad-api` (Django, Docker) publics, Postgres gratuit (expire après 30 jours : à
+  recréer chaque mois), pas de worker Celery (bloc commenté), plans payants du pilote en commentaire.
+  `BACKEND_URL` = adresse https de Django, **lue au build** (rewrites figés ; `next.config.ts` refuse un build
+  Render sans elle) ; `RENDER_EXTERNAL_HOSTNAME` ajouté à `ALLOWED_HOSTS`. Image : traductions et
+  `collectstatic` (WhiteNoise, manifeste) à la construction ; `render-start.sh` : `migrate`, `seed_demo` (DEMO_MODE,
+  idempotent, test), gunicorn sur `$PORT`. `/api/health` répondue avant le contrôle du Host
+  (`config/middleware.py`). Fichiers déposés éphémères (perdus à chaque mise en veille) : `logo_url` renvoie
+  `None` pour un logo disparu, `/media/` servi par Django en démo (logos seulement). Démo jamais référencée
+  (`X-Robots-Tag`, `app/robots.ts`, métadonnées). `docker-compose.demo.yml` : la même démo en local.
 - Codes SMS : 5 par numéro et par heure, tous parcours confondus
   (`OTP_MAX_SMS_PER_PHONE_PER_HOUR`, dans `accounts.services.send_code`) : la
   protection principale. Par adresse IP : 60 par heure (`OTP_THROTTLE_RATE`), car
   une adresse d'opérateur mobile est partagée. `NUM_PROXIES` = relais de
-  confiance devant Django, **obligatoire et explicite en production** (Render : 1).
+  confiance devant Django, **obligatoire et explicite en production**. Next.js relaie `X-Forwarded-For` sans rien
+  ajouter ; chaque passage par Render ajoute une adresse : démo gratuite (téléphone → Render → Next.js → Render
+  → Django) **2** (test `test_ip_limits_apply_to_the_phone_not_to_nextjs`), Django sur réseau privé 1.
 - **Surveillance** : Sentry si `SENTRY_DSN` (`config/monitoring.py`,
   `data_collection` : aucune donnée personnelle) ; alertes e-mail toutes les
   15 min au groupe « Équipe Sanad » (`backoffice/monitoring.py` : paiement en
@@ -409,8 +427,8 @@ profond des en-têtes, fond blanc du QR code et des logos des compagnies.
 2. Adaptateur ANRPTS réel pour l'eID Houwiyeti (`verify_eid`, dès réception de
    la documentation ; il doit renvoyer la photo d'identité, sans quoi le contrôle des selfies est impossible ;
    déclaration de sinistre et sinistres de flotte faits)
-3. Mise en ligne (Render : Django + PostgreSQL, Next.js ; code SMS du
-   back-office fait)
+3. Mise en ligne : **démo prête** (Render gratuit, `render.yaml`, `DEPLOIEMENT.md`) ; reste le pilote
+   (offre payante : disque persistant, réseau privé, worker Celery)
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),
    fournisseur SMS, envoi d'emails (SMTP)
 5. Mode hors ligne (service worker)

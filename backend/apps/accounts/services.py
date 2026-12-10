@@ -38,7 +38,9 @@ class OtpError(Exception):
 
 
 class LoginError(Exception):
-    pass
+    def __init__(self, message: str, code: str = ""):
+        super().__init__(message)
+        self.code = code  # traduit par l'app quand il est donné (ex. demo_phone_only)
 
 
 class OtpRateLimited(ValidationError):
@@ -48,18 +50,49 @@ class OtpRateLimited(ValidationError):
         super().__init__("Trop de codes demandés pour ce numéro. Réessayez dans une heure.", code="sms_rate_limited")
 
 
+DEMO_PHONE_ONLY = "Numéro réservé à la démonstration"
+
+
+class DemoPhoneOnly(ValidationError):
+    """Démo en ligne : codes SMS seulement pour les numéros de démonstration (DEMO_PHONE_PREFIX). Message
+    neutre, traduit par l'app (code demo_phone_only) ; le préfixe n'est pas dévoilé."""
+
+    def __init__(self):
+        super().__init__(DEMO_PHONE_ONLY, code="demo_phone_only")
+
+
+def is_demo_phone(phone: str) -> bool:
+    """Numéro de démonstration : +222 puis DEMO_PHONE_PREFIX (2000 → 20 00 00 01…)."""
+    return bool(settings.DEMO_PHONE_PREFIX) and phone.startswith("+222" + settings.DEMO_PHONE_PREFIX)
+
+
+def require_demo_phone(phone: str) -> None:
+    """Démo en ligne (DEMO_PHONES_ONLY) : DemoPhoneOnly pour tout numéro hors du préfixe de démonstration."""
+    if settings.DEMO_PHONES_ONLY and not is_demo_phone(phone):
+        raise DemoPhoneOnly()
+
+
+def _new_code(phone: str) -> str:
+    """Code SMS à 6 chiffres ; en DEMO_MODE, code fixe DEMO_OTP_CODE pour les numéros de démonstration
+    (aucun SMS ne part : les personnes invitées le reçoivent du porteur). Jamais hors DEMO_MODE."""
+    if settings.DEMO_MODE and settings.DEMO_OTP_CODE and is_demo_phone(phone):
+        return settings.DEMO_OTP_CODE
+    return f"{secrets.randbelow(10**6):06d}"
+
+
 def _hash(phone: str, code: str) -> str:
     key = settings.SECRET_KEY.encode()
     return hmac.new(key, f"{phone}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
 def send_code(phone: str, purpose: str) -> OtpCode:
+    require_demo_phone(phone)  # démo en ligne : numéros de démonstration seulement
     # Limite par numéro, tous parcours confondus (connexion, compte pro, inscription, back-office),
     # en plus de la limite par adresse IP des API : un numéro ne peut pas être inondé de SMS.
     since = timezone.now() - timedelta(hours=1)
     if OtpCode.objects.filter(phone=phone, created_at__gte=since).count() >= settings.OTP_MAX_SMS_PER_PHONE_PER_HOUR:
         raise OtpRateLimited()
-    code = f"{secrets.randbelow(10**6):06d}"
+    code = _new_code(phone)
     with transaction.atomic():
         OtpCode.objects.filter(phone=phone, purpose=purpose, used=False).update(used=True)
         otp = OtpCode.objects.create(
@@ -114,7 +147,9 @@ def customer_account(phone: str) -> User | None:
 
 def phone_status(raw_phone: str) -> str:
     """« existing » : numéro connu, connexion ; « new » : inscription (conditions à accepter avant le SMS)."""
-    return "existing" if customer_account(normalize_phone(raw_phone)) else "new"
+    phone = normalize_phone(raw_phone)
+    require_demo_phone(phone)  # démo en ligne : dit tout de suite qu'aucun code ne partira
+    return "existing" if customer_account(phone) else "new"
 
 
 def _require_terms(phone: str, terms_version: str | None) -> None:
@@ -284,6 +319,8 @@ def pro_login(email: str, password: str) -> tuple[str, str]:
         send_code(user.phone, OtpCode.Purpose.PRO)
     except OtpRateLimited as exc:
         raise LoginError(exc.messages[0]) from None
+    except DemoPhoneOnly as exc:
+        raise LoginError(exc.messages[0], code="demo_phone_only") from None
     challenge = signing.dumps({"u": user.pk}, salt=PRO_CHALLENGE_SALT)
     return challenge, mask_phone(user.phone)
 

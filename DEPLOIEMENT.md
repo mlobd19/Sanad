@@ -1,0 +1,220 @@
+# Mise en ligne de la démo Sanad (Render, offre gratuite)
+
+Un lien public de **démonstration** à montrer à la BCM et aux compagnies. Ce n'est **pas** la production :
+
+- identité simulée (registre eID fictif : NNI `1234567890` = « Sidi Mohamed ») ;
+- paiement simulé (bouton « simuler la confirmation ») ;
+- attestations marquées « SPÉCIMEN », primes fictives marquées « Indicatif » ;
+- **aucun SMS ni e-mail n'est envoyé** : seuls les numéros de démonstration `20 00 xx xx` reçoivent un
+  code, toujours le même (`DEMO_OTP_CODE`), que vous donnez vous-même aux personnes invitées.
+
+`DJANGO_DEBUG` reste à 0 : `config/production.py` vérifie la configuration à chaque démarrage et refuse de
+démarrer si une règle manque. `DEMO_MODE=1` n'autorise que les simulateurs et ces envois « demo ».
+
+## 1. Ce qui est mis en ligne
+
+```
+téléphone ──https──▶ Render ──▶ sanad-web (Next.js) ──https──▶ Render ──▶ sanad-api (Django) ──▶ sanad-db
+```
+
+| Service | Rôle | Offre |
+|---|---|---|
+| `sanad-web` | l'app (particuliers, `/entreprise`, `/assureur`) ; relaie `/api`, `/admin`, `/v`, `/media`, `/static` vers Django | web, gratuit |
+| `sanad-api` | Django : API, back-office, vérification publique `/v/` | web (Docker), gratuit |
+| `sanad-db` | PostgreSQL 17 | gratuit, **expire après 30 jours** |
+| `sanad-worker` | Celery (worker + beat) | **désactivé** (commenté dans `render.yaml`) |
+
+Tout est décrit dans [`render.yaml`](render.yaml) (Blueprint), à la racine du dépôt.
+
+### Limites de l'offre gratuite (à connaître avant une démonstration)
+
+- **Mise en veille** : un service sans visite pendant 15 minutes s'arrête. La visite suivante le réveille
+  en une minute environ, et Django refait alors `migrate` et `seed_demo`. **Ouvrez le lien deux minutes
+  avant la réunion** et passez une fois sur la connexion (cela réveille aussi Django).
+- **Fichiers éphémères** : sans disque persistant, `MEDIA_ROOT` et `PRIVATE_MEDIA_ROOT` sont dans le
+  conteneur. **Les photos de sinistre, les selfies, les pièces NIF / RC et les logos déposés disparaissent à
+  chaque redémarrage** (mise en veille comprise) ou déploiement. Les lignes restent en base : le back-office
+  affiche « introuvable » (404) pour ces fichiers, l'app affiche le sigle des compagnies à la place du logo.
+  `reset_demo` (§ 6) remet tout à plat.
+- **Base gratuite** : 1 Go, aucune sauvegarde, une seule base gratuite par espace de travail, et elle **expire
+  30 jours après sa création** (puis 14 jours de grâce avant suppression) : à recréer chaque mois (§ 7).
+- **750 heures gratuites par mois** pour tout l'espace de travail. Deux services qui dorment la plupart du
+  temps n'en consomment qu'une petite partie ; s'ils étaient épuisés, Render suspendrait la démo jusqu'au
+  1er du mois.
+- **Pas de worker Celery** : ne tournent pas le nettoyage quotidien des connexions expirées, les alertes à
+  l'équipe toutes les 15 min (paiements en attente, envois en échec, consultations de NNI), le passage des
+  contrats échus à « expiré » ni les rappels de renouvellement. Les tâches lancées par une action (envoi,
+  etc.) tournent quand même, tout de suite (`CELERY_TASK_ALWAYS_EAGER=true`).
+- **Pas de terminal (Shell)** sur l'offre gratuite : les commandes d'administration se lancent depuis votre
+  Mac sur la base en ligne (§ 6).
+
+## 2. Créer le compte Render
+
+1. Créez un compte sur <https://render.com> (connexion avec GitHub, c'est le plus simple).
+2. Autorisez Render à lire le dépôt privé `mlobd19/Sanad` (GitHub › Settings › Applications › Render :
+   « Only select repositories » → Sanad).
+3. Aucune carte bancaire n'est demandée pour l'offre gratuite.
+
+## 3. Créer la démo avec le Blueprint
+
+1. Dashboard Render › **New** › **Blueprint** › dépôt `mlobd19/Sanad`, branche `main`. Render lit
+   `render.yaml` et liste les 3 ressources.
+2. Render demande les valeurs marquées `sync: false` :
+
+   | Variable | Service | Valeur |
+   |---|---|---|
+   | `DEMO_PASSWORD` | sanad-api | mot de passe des comptes démo (agents, équipe, entreprise), **12 caractères au moins** |
+   | `DEMO_OTP_CODE` | sanad-api | code SMS fixe des numéros de démonstration : 6 chiffres, ni suite (123456), ni répétition (121212, 111111) |
+   | `BACKEND_URL` | sanad-web | `https://sanad-api.onrender.com` (adresse publique de Django, sans `/` final) |
+
+   Pour tirer un code au hasard : `python3 -c "import secrets; print(f'{secrets.randbelow(10**6):06d}')"`
+   (recommencez si `production.py` le juge trop simple). Gardez `DEMO_PASSWORD` et `DEMO_OTP_CODE` dans un
+   gestionnaire de mots de passe : ils ne sont écrits nulle part ailleurs.
+
+3. **Apply**. Render crée la base, construit l'image Django (traductions et fichiers statiques compris) et
+   l'app Next.js. Le premier déploiement prend 5 à 10 minutes.
+
+Valeurs tirées au hasard par Render (`generateValue`), rien à saisir : `DJANGO_SECRET_KEY`,
+`ATTESTATION_SIGNING_KEY` (256 bits en base64 = la graine Ed25519 de 32 octets attendue ; vérifiée au
+démarrage) et `SIMULATED_CALLBACK_SECRET`. Si `ATTESTATION_SIGNING_KEY` était refusée, en générer une :
+
+```bash
+python3 -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+```
+
+### Si Render a ajouté un suffixe aux adresses
+
+Si `sanad-api` ou `sanad-web` était déjà pris, Render choisit par exemple `sanad-web-x1y2.onrender.com`. Dans
+ce cas, corrigez (service › Environment) :
+
+- sur `sanad-api` : `CSRF_TRUSTED_ORIGINS`, `ATTESTATION_VERIFY_BASE_URL`, `PORTAL_BASE_URL` (adresse de
+  `sanad-web`) et `DJANGO_ALLOWED_HOSTS` (adresse de `sanad-api` ; elle est de toute façon ajoutée d'office
+  par `RENDER_EXTERNAL_HOSTNAME`) ;
+- sur `sanad-web` : `BACKEND_URL`, puis **Manual Deploy** : cette adresse est lue **pendant le build**
+  (les rewrites de `next.config.ts` y sont figés), un simple redémarrage ne suffit pas.
+
+Les deux services sont en `autoDeploy: false` : un push sur `main` ne change pas la démo. Pour publier une
+nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'abord `sanad-api`, puis `sanad-web`).
+
+## 4. Vérifier la démo
+
+1. `https://sanad-api.onrender.com/api/health` → `{"status": "ok", "database": "ok"}` (Render l'appelle
+   aussi en continu : c'est le contrôle de santé).
+2. `https://sanad-web.onrender.com` → l'accueil. `…/robots.txt` → `Disallow: /`.
+3. Connexion particulier : numéro `20 00 00 42` (n'importe quel `20 00 xx xx`), code `DEMO_OTP_CODE`, puis
+   inscription (NNI `1234567890`, selfie, code PIN). Un autre numéro → « Numéro réservé à la démonstration ».
+4. Espace pro (`/connexion?espace=pro`) : `agent@nasr.test` (ou mar, medina, iman) ou
+   `entreprise@demo.test`, mot de passe `DEMO_PASSWORD`, code `DEMO_OTP_CODE`.
+
+## 5. Premier accès au back-office
+
+1. Ouvrez `https://sanad-web.onrender.com/admin/`.
+2. Téléphone `30 00 00 00` (compte équipe démo, jamais superutilisateur), mot de passe `DEMO_PASSWORD`.
+3. **Premier accès** : un QR code s'affiche. Scannez-le avec une application d'authentification (Google
+   Authenticator, Microsoft Authenticator, 1Password…), puis saisissez le code à 6 chiffres. Les accès
+   suivants demandent seulement le code de l'application.
+4. Le QR code se refait après chaque remise à zéro (§ 6) ou nouvelle base (§ 7) : supprimez l'ancienne
+   entrée « Sanad » de l'application avant de scanner le nouveau.
+
+Téléphone perdu (sans remise à zéro) : `reset_totp` depuis votre Mac, comme au § 6 :
+`python manage.py reset_totp +22230000000`.
+
+## 6. Remettre la démo à zéro (`reset_demo`)
+
+Pas de terminal sur l'offre gratuite : la commande tourne sur votre Mac et agit sur la base en ligne.
+
+1. Render › `sanad-db` › **Connect** › copiez l'**External Database URL**.
+2. Sur le Mac :
+
+   ```bash
+   cd backend && source .venv/bin/activate
+   DJANGO_ENV_FILE=/dev/null DJANGO_DEBUG=1 DEMO_MODE=1 \
+   DEMO_PASSWORD='<le même que sur Render>' \
+   DATABASE_URL='<External Database URL>' \
+   python manage.py reset_demo --yes --logos /nonexistent
+   ```
+
+   `DJANGO_ENV_FILE=/dev/null` : le `.env` local n'est pas lu. `--logos /nonexistent` : les logos du Mac ne
+   sont pas référencés dans la base en ligne (le service ne les a pas).
+3. Render › `sanad-api` › **Manual Deploy** › *Restart service* : vide les fichiers déposés (photos, selfies,
+   pièces) restés dans le conteneur.
+
+Tous les comptes, contrats, sinistres et paiements sont effacés ; le catalogue et les comptes démo sont
+recréés. Back-office : nouveau QR code (§ 5).
+
+Avec un abonnement payant, la même commande se lance dans le **Shell** de `sanad-api` :
+`python manage.py reset_demo --yes`.
+
+## 7. Recréer la base chaque mois
+
+La base gratuite expire **30 jours après sa création** (Render prévient par e-mail ; notez la date dans votre
+agenda). Pour repartir :
+
+1. Render › `sanad-db` › Settings › **Delete Database** (une seule base gratuite à la fois).
+2. Recréez-la : page du Blueprint › **Manual Sync** (Render recrée `sanad-db` d'après `render.yaml` et
+   rebranche `DATABASE_URL`). À défaut : **New › Postgres**, nom `sanad-db`, région Frankfurt, offre Free,
+   puis copiez son **Internal Database URL** dans `DATABASE_URL` de `sanad-api`.
+3. `sanad-api` › **Manual Deploy** › *Deploy latest commit* : au démarrage, `render-start.sh` lance
+   `migrate` puis `seed_demo` (catalogue et comptes démo).
+4. Back-office : nouveau QR code (§ 5).
+
+## 8. Logos
+
+`backend/logos/` (logos des compagnies) et `frontend/public/partners/` (logo Houwiyeti) sont **hors dépôt**
+(fichiers officiels, aucun partenariat signé) : Render ne les a donc pas.
+
+- **Démo gratuite** : l'app affiche le **sigle** de chaque compagnie (NASR, MAR…) et un bouclier à la place
+  du logo Houwiyeti. C'est prévu et propre. Un logo déposé au back-office (Catalog › Insurers › Logo)
+  s'afficherait, mais disparaîtrait à la prochaine mise en veille (disque éphémère) : inutile ici.
+- **Pilote (disque persistant)** : déposez chaque logo au back-office (Catalog › Insurers › la compagnie ›
+  Logo) : il est enregistré sur le disque (`MEDIA_ROOT` monté) et survit aux déploiements. Le logo Houwiyeti
+  est compilé dans l'app : il ne pourra être mis en ligne qu'une fois son usage autorisé (il faudrait alors le
+  versionner, ou le servir depuis le disque).
+
+## 9. Adresse IP du client et `NUM_PROXIES`
+
+Les limites par adresse IP (`OTP_THROTTLE_RATE` : codes SMS ; connexions pro) doivent porter sur l'adresse du
+**téléphone**, pas sur celle de Next.js, sinon tous les visiteurs partageraient une seule limite.
+
+- Chaque passage par le proxy de Render **ajoute** l'adresse de l'appelant à `X-Forwarded-For` (en gardant
+  ce que l'appelant avait mis devant).
+- Next.js relaie l'en-tête **tel quel** et n'ajoute rien (`next/dist/server/lib/router-utils/proxy-request.js` :
+  `xfwd` n'est pas activé).
+- Django reçoit donc `X-Forwarded-For: [ce que le téléphone a inventé,] <téléphone>, <sortie de Next.js>` :
+  l'adresse du téléphone est l'avant-dernière, d'où **`NUM_PROXIES=2`**
+  (test : `tests/test_demo_online.py::test_ip_limits_apply_to_the_phone_not_to_nextjs`).
+
+**À vérifier après le premier déploiement** : `sanad-api` › Logs. Chaque requête y est écrite avec l'en-tête
+reçu, par exemple `POST /api/auth/phone 200 0.031s xff="41.188.12.34, 35.160.10.20"`. Comparez la première
+adresse à la vôtre (cherchez « mon adresse IP »). Règle : `NUM_PROXIES` = nombre d'adresses de la vôtre
+(comprise) jusqu'à la fin. Si Render en ajoutait davantage, corrigez `NUM_PROXIES` dans `render.yaml` et dans
+le test.
+
+Limite connue de l'offre gratuite : Django est public, donc quelqu'un qui l'appelle **directement** (sans passer
+par Next.js) avec un `X-Forwarded-For` inventé choisit l'adresse retenue pour les limites par IP. Les limites
+par numéro (5 codes SMS par heure) et par compte restent entières, et aucun SMS ne part en démonstration. Au
+pilote, Django passe sur le réseau privé (non joignable d'Internet) et ce contournement disparaît.
+
+## 10. Coût mensuel estimé
+
+| Configuration | Services | Coût |
+|---|---|---|
+| **Démo (actuelle)** | 2 services web Free, Postgres Free | **0 $** (limites ci-dessus) |
+| **Pilote** | `sanad-api` Starter 7 $, `sanad-web` Starter 7 $, Postgres Basic-256mb 6 $ (+ stockage ≈ 0,30 $/Go), disque 5 Go 1,25 $, worker Celery Starter 7 $, Key Value (Redis) Starter ≈ 10 $ | **≈ 40 $ / mois** |
+
+Prix publics de Render relevés en décembre 2026, hors bande passante supplémentaire : à revérifier sur
+<https://render.com/pricing> avant de s'engager. Le passage au pilote est décrit en bas de `render.yaml`
+(plans payants, disque, pré-déploiement, réseau privé avec `NUM_PROXIES=1`, worker). Au pilote, l'image Docker
+tourne sous l'utilisateur `app` : vérifier qu'il peut écrire sur le disque monté (`/app/data`).
+
+## 11. Essayer la démo en local, comme en ligne
+
+Sans DEBUG, avec DEMO_MODE et PostgreSQL (Docker Desktop requis) :
+
+```bash
+cp .env.demo.example .env.demo      # puis remplir les valeurs (commandes dans le fichier)
+docker compose -f docker-compose.demo.yml --env-file .env.demo up --build
+```
+
+App sur <http://localhost:3000>, back-office sur <http://localhost:3000/admin/>. Un démarrage réussi prouve que
+`config/production.py` accepte la configuration de démonstration.

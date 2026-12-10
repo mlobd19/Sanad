@@ -2,8 +2,10 @@
 
 Appelé à la fin de settings.py dès que DEBUG est faux (la valeur par défaut). Chaque règle
 protège contre une variable d'environnement oubliée. DEMO_MODE autorise seulement les
-simulateurs (paiement, registre d'identité) : il ne lève aucune autre protection.
+simulateurs (paiement, registre d'identité) et les envois « demo » (aucun SMS ni e-mail ne part,
+code SMS fixe DEMO_OTP_CODE pour les seuls numéros DEMO_PHONE_PREFIX) : il ne lève aucune autre protection.
 """
+import re
 
 DEV_SECRET_KEY = "dev-only-insecure-key-change-me"
 DEV_SIMULATED_SECRET = "dev-simulated-secret"
@@ -11,6 +13,21 @@ DEV_SIMULATED_SECRET = "dev-simulated-secret"
 # Backends qui écrivent dans la console, la mémoire ou un fichier au lieu d'envoyer réellement.
 DEV_NOTIFICATION_BACKENDS = ("ConsoleBackend", "MemoryBackend")
 DEV_EMAIL_BACKENDS = ("console", "locmem", "dummy", "filebased")
+# Démo en ligne : rien ne part (apps/notifications/backends.py) ; refusés hors DEMO_MODE.
+DEMO_NOTIFICATION_BACKEND = "DemoBackend"
+DEMO_EMAIL_BACKEND = "DemoEmailBackend"
+
+
+def demo_otp_code_problem(code: str) -> str:
+    """Raison de refuser DEMO_OTP_CODE (vide = acceptable) : 6 chiffres, et pas un code qu'on devine."""
+    if not re.fullmatch(r"\d{6}", code or ""):
+        return "DEMO_OTP_CODE doit faire exactement 6 chiffres."
+    digits = [int(c) for c in code]
+    steps = {b - a for a, b in zip(digits, digits[1:])}
+    if len(set(code)) <= 2 or steps in ({1}, {-1}) or code[:3] == code[3:] or code[:2] * 3 == code:
+        # 111111, 112211, 123456, 654321, 123123, 121212… : devinés en quelques essais
+        return "DEMO_OTP_CODE trop simple (chiffres répétés ou qui se suivent) : en choisir un autre."
+    return ""
 
 
 def production_errors(conf: dict) -> list[str]:
@@ -31,11 +48,18 @@ def production_errors(conf: dict) -> list[str]:
     notification = conf.get("NOTIFICATION_BACKEND") or ""
     if not notification or notification.rsplit(".", 1)[-1] in DEV_NOTIFICATION_BACKENDS:
         errors.append("NOTIFICATION_BACKEND est un backend de développement (console) : brancher le fournisseur SMS.")
+    elif notification.rsplit(".", 1)[-1] == DEMO_NOTIFICATION_BACKEND and not demo:
+        errors.append("NOTIFICATION_BACKEND « demo » (aucun SMS envoyé) est réservé à DEMO_MODE : "
+                      "brancher le fournisseur SMS.")
 
     email = conf.get("EMAIL_BACKEND") or ""
     parts = email.split(".")
     if not email or (len(parts) >= 2 and parts[-2] in DEV_EMAIL_BACKENDS):
         errors.append("EMAIL_BACKEND est un backend de développement (console) : utiliser SMTP.")
+    elif parts[-1] == DEMO_EMAIL_BACKEND and not demo:
+        errors.append("EMAIL_BACKEND « demo » (aucun e-mail envoyé) est réservé à DEMO_MODE : utiliser SMTP.")
+
+    errors += _demo_login_errors(conf, demo)
 
     errors += _payment_errors(conf.get("PAYMENT_PROVIDERS") or [], conf.get("PAYMENT_CALLBACK_SECRETS") or {}, demo)
 
@@ -58,8 +82,31 @@ def production_errors(conf: dict) -> list[str]:
                       "obligatoire pour l'équipe (le code SMS n'est permis qu'en DEBUG).")
     if not conf.get("ATTESTATION_SIGNING_KEY"):
         errors.append("ATTESTATION_SIGNING_KEY est obligatoire en production.")
+    else:
+        from apps.attestations.signing import decode_seed  # PyNaCl et django.conf seulement
+
+        try:
+            decode_seed(conf["ATTESTATION_SIGNING_KEY"])
+        except ValueError as exc:
+            errors.append(f"{exc} Générer : python -c \"import base64, os; print(base64.b64encode(os.urandom(32)).decode())\"")
     if demo and len(conf.get("DEMO_PASSWORD") or "") < 12:
         errors.append("DEMO_MODE en ligne : DEMO_PASSWORD doit faire au moins 12 caractères.")
+    return errors
+
+
+def _demo_login_errors(conf: dict, demo: bool) -> list[str]:
+    """Code SMS fixe de la démo : seulement en DEMO_MODE, obligatoire et solide en ligne (sans lui, aucun
+    numéro de démonstration ne pourrait se connecter : les autres numéros sont refusés)."""
+    code = conf.get("DEMO_OTP_CODE") or ""
+    if not demo:
+        return ["DEMO_OTP_CODE (code SMS fixe) est interdit hors DEMO_MODE."] if code else []
+    errors = []
+    if not code:
+        errors.append("DEMO_MODE en ligne : DEMO_OTP_CODE (code SMS fixe des numéros de démonstration) est obligatoire.")
+    elif problem := demo_otp_code_problem(code):
+        errors.append(problem)
+    if not re.fullmatch(r"\d{2,7}", conf.get("DEMO_PHONE_PREFIX") or ""):
+        errors.append("DEMO_PHONE_PREFIX doit faire 2 à 7 chiffres (début des numéros de démonstration, ex. 2000).")
     return errors
 
 

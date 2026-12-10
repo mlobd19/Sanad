@@ -1,0 +1,57 @@
+# Démo en ligne reproduite en local : DEBUG=0, DEMO_MODE=1, PostgreSQL, gunicorn et `next start`, comme sur
+# Render (sans HTTPS ni relais). Un démarrage réussi prouve que config/production.py accepte la configuration.
+#
+#   cp .env.demo.example .env.demo      # puis remplir (jamais committé)
+#   docker compose -f docker-compose.demo.yml --env-file .env.demo up --build
+#
+# App : http://localhost:3000 · back-office : http://localhost:3000/admin/ · Django : http://localhost:8000/api/health
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sanad
+      POSTGRES_USER: sanad
+      POSTGRES_PASSWORD: sanad
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanad -d sanad"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: ./backend                 # même image que sur Render (render-start.sh : migrate, seed_demo, gunicorn)
+    env_file: .env.demo
+    environment:
+      DJANGO_DEBUG: "0"
+      DEMO_MODE: "1"
+      DJANGO_ENV_FILE: /nonexistent  # seules les variables ci-dessus et .env.demo comptent
+      DATABASE_URL: postgres://sanad:sanad@db:5432/sanad
+      DJANGO_ALLOWED_HOSTS: api,localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: http://localhost:3000
+      ATTESTATION_VERIFY_BASE_URL: http://localhost:3000/v/
+      PORTAL_BASE_URL: http://localhost:3000
+      SECURE_SSL_REDIRECT: "0"       # pas de HTTPS en local
+      NUM_PROXIES: "0"               # en local, aucun relais n'ajoute d'adresse (Render : 2)
+      DEMO_PHONE_PREFIX: "2000"
+      NOTIFICATION_BACKEND: apps.notifications.backends.DemoBackend
+      EMAIL_BACKEND: apps.notifications.backends.DemoEmailBackend
+      BACKOFFICE_2FA: totp
+      PAYMENT_PROVIDERS: simulated
+      IDENTITY_PROVIDER: simulated
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    image: node:22
+    working_dir: /app
+    environment:
+      BACKEND_URL: http://api:8000   # lue au build (rewrites figés)
+      DEMO_MODE: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    command: sh -c "npm ci && npx next build && npx next start"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules            # modules Linux du conteneur, sans toucher à ceux du Mac
+      - /app/.next
+    ports: ["3000:3000"]
+    depends_on: [api]

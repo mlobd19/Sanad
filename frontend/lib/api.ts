@@ -1,6 +1,7 @@
 // Client de l'API Django. Le jeton est gardé dans le navigateur de l'utilisateur.
 
 import { cache } from "./cache";
+import { textFor, type Key } from "./i18n";
 
 const TOKEN_KEY = "sanad.token";
 
@@ -41,9 +42,14 @@ function errorCode(data: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
+/** Refus que l'app traduit elle-même (français et arabe), quel que soit l'écran qui affiche l'erreur. */
+const TRANSLATED_CODES: Partial<Record<string, Key>> = { demo_phone_only: "demoPhoneOnly" };
+
 function firstMessage(data: unknown): string {
   if (!data || typeof data !== "object") return "";
   const record = data as Record<string, unknown>;
+  const translated = TRANSLATED_CODES[errorCode(data)];
+  if (translated) return textFor(translated);
   if (typeof record.detail === "string") return record.detail;
   for (const value of Object.values(record)) {
     if (Array.isArray(value) && typeof value[0] === "string") return value[0];

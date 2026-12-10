@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.api import UserSerializer
+from apps.accounts.api import UserSerializer, login_error
 from apps.accounts.services import LoginError
 from apps.accounts.tokens import issue_token
 from apps.policies import api as policy_api
@@ -54,7 +54,7 @@ class SignupVerifyView(APIView):
         try:
             user = services.verify_signup(request.data.get("challenge", ""), request.data.get("code", ""))
         except LoginError as exc:
-            return Response({"detail": str(exc)}, status=400)
+            return login_error(exc)
         return Response({"token": issue_token(user, request), "user": UserSerializer(user).data})
 
 

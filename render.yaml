@@ -1,0 +1,140 @@
+# Blueprint Render : DÉMONSTRATION de Sanad (DEMO_MODE), offre GRATUITE. Ce n'est pas la production :
+# identité simulée, paiement simulé, attestations « SPÉCIMEN », aucun SMS ni e-mail envoyé.
+# Mode d'emploi, variables à saisir et limites de l'offre gratuite : DEPLOIEMENT.md.
+#
+# Chemin d'une requête : téléphone → Render → sanad-web (Next.js) → Render → sanad-api (Django).
+# L'offre gratuite n'a pas de réseau privé entre services : Next.js appelle Django par son adresse publique.
+#
+# Valeurs secrètes : `sync: false` (saisies dans Render à la création, jamais dans le dépôt) ou
+# `generateValue: true` (tirées au hasard par Render).
+
+services:
+  # --- Django : API, back-office (/admin/), vérification publique (/v/) ---------------------------------
+  - type: web
+    name: sanad-api
+    runtime: docker
+    plan: free
+    region: frankfurt          # le plus proche de Nouakchott parmi les régions Render
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    # Démarrage : render-start.sh (migrate, seed_demo, gunicorn). Pas de commande de pré-déploiement sur
+    # l'offre gratuite ; traductions et fichiers statiques sont construits dans l'image.
+    healthCheckPath: /api/health
+    autoDeploy: false          # déploiement à la main : un push sur main ne change pas la démo en pleine réunion
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"             # garde-fous de production actifs (config/production.py)
+      - key: DEMO_MODE
+        value: "1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ATTESTATION_SIGNING_KEY
+        generateValue: true    # 256 bits en base64 = graine Ed25519 de 32 octets (vérifié au démarrage)
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sanad-db
+          property: connectionString   # adresse interne : permise vers une base de la même région
+      - key: DEMO_PASSWORD
+        sync: false            # 12 caractères au moins : agents, équipe et entreprise démo
+      - key: DEMO_OTP_CODE
+        sync: false            # code SMS fixe des numéros de démonstration : 6 chiffres, pas une suite
+      - key: DEMO_PHONE_PREFIX
+        value: "2000"          # numéros acceptés : 20 00 xx xx
+      - key: NOTIFICATION_BACKEND
+        value: apps.notifications.backends.DemoBackend      # aucun SMS ne part (DEMO_MODE seulement)
+      - key: EMAIL_BACKEND
+        value: apps.notifications.backends.DemoEmailBackend # aucun e-mail ne part (DEMO_MODE seulement)
+      - key: BACKOFFICE_2FA
+        value: totp
+      - key: NUM_PROXIES
+        value: "2"             # deux passages chez Render (avant Next.js, puis avant Django) ; Next.js n'ajoute rien
+      # Adresses : à corriger si Render a ajouté un suffixe aux noms (ex. sanad-web-x1y2.onrender.com).
+      # L'adresse publique de Django (RENDER_EXTERNAL_HOSTNAME) est ajoutée d'office à ALLOWED_HOSTS.
+      - key: DJANGO_ALLOWED_HOSTS
+        value: sanad-api.onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://sanad-web.onrender.com
+      - key: ATTESTATION_VERIFY_BASE_URL
+        value: https://sanad-web.onrender.com/v/
+      - key: PORTAL_BASE_URL
+        value: https://sanad-web.onrender.com
+      - key: PAYMENT_PROVIDERS
+        value: simulated
+      - key: SIMULATED_CALLBACK_SECRET
+        generateValue: true
+      - key: IDENTITY_PROVIDER
+        value: simulated
+      - key: ATTESTATION_SPECIMEN
+        value: "true"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"          # pas de worker : les tâches demandées tournent tout de suite, dans la requête
+      - key: WEB_CONCURRENCY
+        value: "2"             # 512 Mo sur l'offre gratuite
+
+  # --- Next.js : l'app (particuliers, /entreprise, /assureur) et le relais vers Django -------------------
+  - type: web
+    name: sanad-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: frontend
+    buildCommand: npm ci && npx next build
+    startCommand: npx next start
+    autoDeploy: false
+    envVars:
+      - key: BACKEND_URL
+        sync: false            # https://sanad-api.onrender.com : lue AU BUILD (rewrites figés), redéployer si elle change
+      - key: DEMO_MODE
+        value: "1"             # noindex sur toute l'app (lu au build)
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+
+  # --- Celery (worker + beat) : désactivé pour la démo (aucune offre gratuite pour les workers) ------------
+  # Sans lui, ne tournent pas : nettoyage quotidien des connexions expirées (purge_expired_tokens, lançable à
+  # la main), alertes à l'équipe toutes les 15 min (paiements en attente, envois en échec, NNI consultés),
+  # passage des contrats échus à « expiré » (00 h 05) et rappels de renouvellement (9 h).
+  # - type: worker
+  #   name: sanad-worker
+  #   runtime: docker
+  #   plan: starter
+  #   region: frankfurt
+  #   dockerContext: ./backend
+  #   dockerfilePath: ./backend/Dockerfile
+  #   dockerCommand: celery -A config worker --beat -l info
+  #   envVars:
+  #     - fromGroup: …           # mêmes variables que sanad-api (groupe d'environnement à créer)
+  #     - key: REDIS_URL
+  #       fromService: { type: keyvalue, name: sanad-redis, property: connectionString }
+  #     - key: CELERY_TASK_ALWAYS_EAGER
+  #       value: "false"
+  # - type: keyvalue
+  #   name: sanad-redis
+  #   plan: starter
+  #   region: frankfurt
+  #   ipAllowList: []           # réseau privé seulement
+
+databases:
+  - name: sanad-db
+    plan: free                 # expire 30 jours après sa création : à recréer chaque mois (DEPLOIEMENT.md)
+    region: frankfurt
+    databaseName: sanad
+    user: sanad
+    postgresMajorVersion: "17"
+
+# --- Pilote (offre payante), à activer le moment venu -----------------------------------------------------
+# sanad-api  : plan: starter (toujours allumé), disque persistant pour les photos, selfies et pièces NIF / RC,
+#              commande de pré-déploiement, réseau privé (Django n'est plus public : type pserv) :
+#   plan: starter
+#   preDeployCommand: python manage.py migrate --noinput
+#   disk:
+#     name: sanad-fichiers
+#     mountPath: /app/data
+#     sizeGB: 5
+#   envVars: MEDIA_ROOT=/app/data/media, PRIVATE_MEDIA_ROOT=/app/data/private, NUM_PROXIES=1 (un seul passage
+#            chez Render une fois Django sur le réseau privé ; à revérifier, DEPLOIEMENT.md)
+# sanad-web  : plan: starter ; BACKEND_URL=http://<hostport privé de sanad-api>
+# sanad-db   : plan: basic-256mb (sauvegardes, pas d'expiration)
+# sanad-worker et sanad-redis : décommenter le bloc Celery ci-dessus.
+# Et hors DEMO_MODE : vrais SMS, SMTP, paiements et ANRPTS (config/production.py le vérifie).

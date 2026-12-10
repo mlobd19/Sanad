@@ -7,6 +7,7 @@ La vérification hors ligne n'a besoin que de la clé publique : une app de
 contrôle peut la garder en cache et vérifier sans réseau.
 """
 import base64
+import binascii
 import hashlib
 import json
 import logging
@@ -34,13 +35,27 @@ def canonical(payload: dict) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def decode_seed(text: str) -> bytes:
+    """Graine Ed25519 d'ATTESTATION_SIGNING_KEY : base64 standard (generate_seed_b64) ou base64url (valeur
+    générée par un hébergeur), avec ou sans « = ». ValueError si ce n'est pas exactement 32 octets."""
+    text = (text or "").strip()
+    padded = text + "=" * (-len(text) % 4)
+    try:
+        if "-" in text or "_" in text:
+            seed = base64.urlsafe_b64decode(padded)
+        else:
+            seed = base64.b64decode(padded, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("ATTESTATION_SIGNING_KEY n'est pas du base64 valide.") from None
+    if len(seed) != 32:
+        raise ValueError("ATTESTATION_SIGNING_KEY doit encoder exactement 32 octets.")
+    return seed
+
+
 def get_signing_key() -> SigningKey:
     seed_b64 = settings.ATTESTATION_SIGNING_KEY
     if seed_b64:
-        seed = base64.b64decode(seed_b64)
-        if len(seed) != 32:
-            raise ValueError("ATTESTATION_SIGNING_KEY doit encoder exactement 32 octets.")
-        return SigningKey(seed)
+        return SigningKey(decode_seed(seed_b64))
     if not settings.DEBUG:
         raise RuntimeError("ATTESTATION_SIGNING_KEY manquante.")
     logger.warning("Clé de signature de développement dérivée de SECRET_KEY : ne pas utiliser en production.")
