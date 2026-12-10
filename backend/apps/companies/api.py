@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from apps.accounts.api import UserSerializer, login_error
 from apps.accounts.services import LoginError
 from apps.accounts.tokens import issue_token
+from apps.payments.providers import simulator_mode
 from apps.policies import api as policy_api
 from apps.policies.api import ClaimSerializer, PolicySerializer, claim_error, django_errors, logo_url, truthy
 from apps.policies.body_types import body_type
@@ -234,7 +235,8 @@ class OrderPayView(APIView):
         payment, instructions = services.pay_order(request.user, order, request.data.get("provider", ""),
                                                    request.data.get("payer_phone", ""))
         return Response({"payment_id": str(payment.id), "reference": payment.external_ref, "amount": payment.amount,
-                         "instructions": instructions}, status=status.HTTP_201_CREATED)
+                         "instructions": instructions, "simulator": simulator_mode(payment)},
+                        status=status.HTTP_201_CREATED)
 
 
 # --- Missions (assurance voyage des salariés) -----------------------------------------------------------

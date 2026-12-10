@@ -6,6 +6,7 @@ from django.views.static import serve
 
 from apps.accounts import api as accounts
 from apps.attestations import api as attestations
+from apps.catalog import views as catalog
 from apps.companies import api as companies
 from apps.payments import api as payments
 from apps.policies import api as policies
@@ -80,6 +81,8 @@ api = [
     path("company/attestations.zip", companies.AttestationZipView.as_view()),
     path("company/claims", companies.FleetClaimListView.as_view()),
     path("company/policies/<int:policy_id>/claims", companies.FleetClaimView.as_view()),
+    # Logo public d'une compagnie (enregistré en base, mis en cache : catalog/logos.py)
+    path("insurers/<slug:slug>/logo", catalog.insurer_logo, name="insurer-logo"),
     # Portail assureur
     path("insurer/me", policies.InsurerMeView.as_view()),
     path("insurer/policies", policies.InsurerPolicyListView.as_view()),

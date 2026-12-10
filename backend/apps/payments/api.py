@@ -14,7 +14,7 @@ from apps.policies.api import IsCustomer, django_errors
 from apps.policies.models import Policy
 
 from .models import Payment
-from .providers import InvalidCallback, SimulatedProvider, available_providers
+from .providers import InvalidCallback, SimulatedProvider, available_providers, simulator_mode
 from .services import handle_callback, initiate_payment
 
 
@@ -34,7 +34,7 @@ class PayPolicyView(APIView):
         )
         return Response(
             {"payment_id": str(payment.id), "reference": payment.external_ref, "amount": payment.amount,
-             "instructions": instructions},
+             "instructions": instructions, "simulator": simulator_mode(payment)},
             status=201,
         )
 
@@ -53,13 +53,16 @@ def callback(request, provider):
 
 
 class SimulateConfirmView(APIView):
-    """Développement : joue le rôle de l'opérateur et confirme un paiement simulé."""
+    """Développement et démonstration : joue le rôle de l'opérateur et confirme un paiement simulé (simulateur,
+    ou Bankily / Masrvi / Sedad en DEMO_MODE). Jamais un vrai paiement."""
 
     def post(self, request, payment_id):
         if not settings.ENABLE_PAYMENT_SIMULATOR:
             raise Http404
         mine = Q(policy__customer=request.user) | Q(order__company__memberships__user=request.user)
-        payment = get_object_or_404(Payment.objects.filter(mine).distinct(), pk=payment_id, provider="simulated")
+        payment = get_object_or_404(Payment.objects.filter(mine).distinct(), pk=payment_id)
+        if not simulator_mode(payment):
+            raise Http404
         body = json.dumps({"reference": payment.external_ref, "status": "success", "amount": payment.amount}).encode()
-        outcome = handle_callback("simulated", body, {"X-Signature": SimulatedProvider.sign(body)})
+        outcome = handle_callback(payment.provider, body, {"X-Signature": SimulatedProvider.sign(body)})
         return Response({"outcome": outcome})

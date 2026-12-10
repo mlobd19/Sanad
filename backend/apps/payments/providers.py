@@ -37,6 +37,11 @@ class PaymentProvider:
     name = ""
     label = ""
 
+    @property
+    def secret_name(self) -> str:
+        """Secret de callback (PAYMENT_CALLBACK_SECRETS) : celui de l'opérateur, sauf en démonstration."""
+        return self.name
+
     def initiate(self, payment) -> InitiationResult:
         raise NotImplementedError
 
@@ -47,7 +52,7 @@ class PaymentProvider:
         raise NotImplementedError
 
     def _check_hmac(self, body: bytes, signature: str):
-        secret = settings.PAYMENT_CALLBACK_SECRETS.get(self.name, "")
+        secret = settings.PAYMENT_CALLBACK_SECRETS.get(self.secret_name, "")
         if not secret:
             raise InvalidCallback("Secret de callback non configuré.")
         expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
@@ -116,12 +121,52 @@ class SedadProvider(_PendingOperatorAPI):
 
 REGISTRY = {p.name: p for p in (SimulatedProvider, BankilyProvider, MasrviProvider, SedadProvider)}
 
+# Démonstration (DEMO_MODE, simulateur actif) : l'écran de paiement propose les vrais opérateurs, tous branchés
+# sur le simulateur. Le paiement garde le nom de l'opérateur choisi (portail assureur, back-office, remboursement).
+DEMO_OPERATORS = ("bankily", "masrvi", "sedad")
+
+
+class DemoOperatorProvider(SimulatedProvider):
+    """Bankily, Masrvi ou Sedad en démonstration : le contrat du simulateur (secret de callback compris) sous le
+    nom et le libellé réels de l'opérateur. Jamais hors DEMO_MODE (get_provider), où le simulateur est interdit."""
+
+    secret_name = "simulated"
+
+    def __init__(self, operator: str):
+        self.name, self.label = operator, REGISTRY[operator].label
+
+    def initiate(self, payment) -> InitiationResult:
+        return InitiationResult(
+            external_ref=f"DEMO-{uuid.uuid4().hex[:12].upper()}",
+            instructions="Paiement de démonstration : rien n'est débité ; confirmez-le dans l'app.",
+        )
+
+
+def demo_operators_enabled() -> bool:
+    return bool(settings.DEMO_MODE) and "simulated" in settings.PAYMENT_PROVIDERS
+
 
 def get_provider(name: str) -> PaymentProvider:
+    if name in DEMO_OPERATORS and demo_operators_enabled():
+        return DemoOperatorProvider(name)
     if name not in settings.PAYMENT_PROVIDERS or name not in REGISTRY:
         raise KeyError(f"Moyen de paiement indisponible : {name}")
     return REGISTRY[name]()
 
 
 def available_providers():
+    if demo_operators_enabled():
+        return [{"code": n, "label": REGISTRY[n].label} for n in DEMO_OPERATORS]
     return [{"code": n, "label": REGISTRY[n].label} for n in settings.PAYMENT_PROVIDERS if n in REGISTRY]
+
+
+def simulator_mode(payment) -> str:
+    """Confirmation par l'app (bouton) : « demo » (opérateur de démonstration), « dev » (simulateur en
+    développement), "" pour un vrai paiement, confirmé seulement par le callback signé de l'opérateur."""
+    if not settings.ENABLE_PAYMENT_SIMULATOR:
+        return ""
+    if payment.provider in DEMO_OPERATORS and demo_operators_enabled():
+        return "demo"
+    if payment.provider == "simulated":
+        return "demo" if settings.DEMO_MODE else "dev"
+    return ""

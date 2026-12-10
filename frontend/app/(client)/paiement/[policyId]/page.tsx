@@ -155,8 +155,12 @@ export default function PaymentPage() {
                 {t("pendingRef")} <strong style={{ color: "var(--ink)" }}><bdi>{payment.reference}</bdi></strong>
               </span>
             </div>
-            {provider === "simulated" && (
-              <button type="button" className="btn outline block" onClick={simulate} disabled={busy}>{t("simulate")}</button>
+            {payment.simulator === "demo" && <p className="small ink2" style={{ margin: 0 }}>{t("demoPayNote")}</p>}
+            {payment.simulator && (
+              <button type="button" className={`btn block ${payment.simulator === "demo" ? "primary" : "outline"}`}
+                onClick={simulate} disabled={busy}>
+                {t(payment.simulator === "demo" ? "demoConfirm" : "simulate")}
+              </button>
             )}
           </section>
         ) : (
@@ -182,6 +186,9 @@ export default function PaymentPage() {
                   </Link>
                 </div>
               )}
+              {/* Ordre : identité (Houwiyeti), puis selfie, puis moyen de paiement et Payer ; tant qu'une étape
+                  manque, seul son bandeau s'affiche (le bouton Payer reste grisé). */}
+              {!kycNeeded && !selfieNeeded && (<>
               <section className="stack">
                 <h2 className="eyebrow">{t("method")}</h2>
                 <div className="stack" role="radiogroup" aria-label={t("method")}>
@@ -208,6 +215,7 @@ export default function PaymentPage() {
                 <PhoneInput id="payer" value={payer} onChange={setPayer} describedBy="payer-hint" required={false} />
                 <span id="payer-hint" className="small ink2">{t("payHint")}</span>
               </div>
+              </>)}
             </>
           )
         )}

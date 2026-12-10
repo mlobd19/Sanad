@@ -692,8 +692,12 @@ function OrderPayment({ order, verified, onPaid, onCancel }: {
             <div className="wait-card">
               <strong>{t("confirmOnPhone")}</strong>
               <span className="small ink2">{t("pendingRef")} <bdi dir="ltr">{payment.reference}</bdi></span>
-              {provider === "simulated" && (
-                <button type="button" className="btn outline block" onClick={simulate} disabled={busy}>{t("simulate")}</button>
+              {payment.simulator === "demo" && <p className="small ink2" style={{ margin: 0 }}>{t("demoPayNote")}</p>}
+              {payment.simulator && (
+                <button type="button" className={`btn block ${payment.simulator === "demo" ? "primary" : "outline"}`}
+                  onClick={simulate} disabled={busy}>
+                  {t(payment.simulator === "demo" ? "demoConfirm" : "simulate")}
+                </button>
               )}
               <button type="button" className="btn outline block" onClick={() => check().catch(() => undefined)} disabled={busy}>
                 {t("iPaid")}

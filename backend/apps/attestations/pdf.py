@@ -216,11 +216,8 @@ def render(attestation, *, specimen: bool) -> bytes:
 
 
 def _logo_bytes(insurer) -> io.BytesIO | None:
-    """Logo officiel déposé par la compagnie ; None s'il manque ou est illisible (on affiche le sigle)."""
-    if not insurer.logo:
-        return None
-    try:
-        with insurer.logo.open("rb") as fh:
-            return io.BytesIO(fh.read())
-    except (OSError, ValueError):
-        return None
+    """Logo officiel de la compagnie (en base, sinon le fichier) ; None s'il manque (on affiche le sigle)."""
+    from apps.catalog.logos import logo_bytes
+
+    data = logo_bytes(insurer)
+    return io.BytesIO(data) if data else None

@@ -1,9 +1,11 @@
+from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from apps.backoffice.ui import mru
 
+from .logos import LOGO_MAX_BYTES, clear_logo, logo_url, read_logo, set_logo
 from .models import Insurer, Product, TariffFactor
 
 
@@ -13,18 +15,50 @@ class TariffFactorInline(admin.TabularInline):
 
 
 def logo_preview(insurer, height=40):
-    if not insurer.logo:
+    url = logo_url(insurer)
+    if not url:
         return "—"
-    return format_html('<img src="{}" alt="" style="height:{}px;max-width:160px;object-fit:contain">', insurer.logo.url, height)
+    return format_html('<img src="{}" alt="" style="height:{}px;max-width:160px;object-fit:contain">', url, height)
+
+
+class InsurerAdminForm(forms.ModelForm):
+    """Logo déposé dans la base (catalog/logos.py) : il survit aux redémarrages d'un disque éphémère."""
+
+    logo_upload = forms.FileField(
+        required=False, label=_("nouveau logo"),
+        help_text=_("Fichier officiel fourni par la compagnie : PNG, JPEG, WebP ou SVG, 512 Ko au plus. "
+                    "Enregistré dans la base."))
+    logo_remove = forms.BooleanField(required=False, label=_("retirer le logo"))
+
+    class Meta:
+        model = Insurer
+        exclude = ["logo"]
+
+    def clean_logo_upload(self):
+        upload = self.cleaned_data.get("logo_upload")
+        if upload:
+            if upload.size > LOGO_MAX_BYTES:
+                raise forms.ValidationError(_("Logo trop lourd : 512 Ko au plus."))
+            self.logo_data = upload.read()
+            read_logo(self.logo_data)  # type vérifié sur le contenu (ValidationError affichée sous le champ)
+        return upload
 
 
 @admin.register(Insurer)
 class InsurerAdmin(admin.ModelAdmin):
+    form = InsurerAdminForm
     list_display = ("name", "logo_thumb", "legal_name", "integration", "rate_display", "auto_validate", "is_active")
     prepopulated_fields = {"slug": ("name",)}
     readonly_fields = ("logo_large",)
-    fields = ("name", "legal_name", "slug", "logo", "logo_large", "contact_email", "assistance_phone", "integration",
-              "commission_rate", "auto_validate", "is_active")
+    fields = ("name", "legal_name", "slug", "logo_large", "logo_upload", "logo_remove", "contact_email",
+              "assistance_phone", "integration", "commission_rate", "auto_validate", "is_active")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if getattr(form, "logo_data", None):
+            set_logo(obj, form.logo_data, actor=request.user)  # audit « insurer.logo_updated »
+        elif form.cleaned_data.get("logo_remove") and obj.logo_type:
+            clear_logo(obj, actor=request.user)
 
     @admin.display(description=_("taux de commission"), ordering="commission_rate")
     def rate_display(self, obj):

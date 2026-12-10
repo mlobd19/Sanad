@@ -124,7 +124,8 @@ def simulate_callback(client, reference, amount, status="success", tamper=False)
     )
 
 
-def buy(client, plate="1234AB00", fiscal_power=8, usage="personal", product_code="tiers-etendu", insurer="mar"):
+def buy(client, plate="1234AB00", fiscal_power=8, usage="personal", product_code="tiers-etendu", insurer="mar",
+        provider="simulated"):
     """Parcours client jusqu'au paiement initié. Renvoie (police, paiement)."""
     asset = client.post(
         "/api/assets", {"reference": plate, "attributes": {"fiscal_power": fiscal_power, "usage": usage}},
@@ -134,6 +135,6 @@ def buy(client, plate="1234AB00", fiscal_power=8, usage="personal", product_code
     quote = next(q for q in quotes if q["product_code"] == product_code and q["insurer_slug"] == insurer)
     policy = client.post("/api/policies", {"quote_id": quote["id"]}, format="json")
     assert policy.status_code == 201, policy.data
-    payment = client.post(f"/api/policies/{policy.data['id']}/pay", {"provider": "simulated"}, format="json")
+    payment = client.post(f"/api/policies/{policy.data['id']}/pay", {"provider": provider}, format="json")
     assert payment.status_code == 201, payment.data
     return policy.data, payment.data

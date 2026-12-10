@@ -313,7 +313,7 @@ def test_import_logos_and_expose_in_api(customer_client, tmp_path):
     Image.new("RGB", (64, 32), "white").save(folder / "nasr.png")
     (folder / "inconnu.png").write_bytes((folder / "nasr.png").read_bytes())
     (folder / "mar.png").write_bytes(b"pas une image")
-    (folder / "iman.svg").write_text("<svg/>")  # SVG ignoré
+    (folder / "iman.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')  # SVG accepté, nettoyé
     call_command("import_logos", str(folder), verbosity=0)
 
     asset = customer_client.post(
@@ -321,5 +321,7 @@ def test_import_logos_and_expose_in_api(customer_client, tmp_path):
     ).data
     quotes = customer_client.post(f"/api/assets/{asset['id']}/quotes").data
     logos = {q["insurer_slug"]: q["insurer_logo"] for q in quotes}
-    assert logos["nasr"] == "/media/insurers/nasr.png"
-    assert logos["mar"] is None and logos["iman"] is None
+    # Logo enregistré dans la base : prioritaire sur la copie fichier
+    assert logos["nasr"] == "/api/insurers/nasr/logo?v=1"
+    assert logos["iman"] == "/api/insurers/iman/logo?v=1"
+    assert logos["mar"] is None

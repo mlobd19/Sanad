@@ -41,6 +41,10 @@ class Insurer(models.Model):
         validators=[FileExtensionValidator(LOGO_EXTENSIONS)],
         help_text=_("Logo officiel fourni par la compagnie (PNG, JPG ou WebP, fond clair de préférence)."), verbose_name=_("logo"),
     )
+    # Logo enregistré en base (catalog/logos.py, InsurerLogo) : type et version ici, le contenu à part pour ne
+    # jamais le charger avec les devis et les contrats (qui joignent la compagnie). Prioritaire sur `logo`.
+    logo_type = models.CharField(max_length=20, blank=True, editable=False, verbose_name=_("type du logo"))
+    logo_version = models.PositiveIntegerField(default=0, editable=False, verbose_name=_("version du logo"))
     contact_email = models.EmailField(blank=True, verbose_name=_("email de contact"))
     assistance_phone = models.CharField(
         max_length=30, blank=True, help_text=_("Assistance 24 h/24 (voyage), imprimée sur l'attestation."),
@@ -61,6 +65,24 @@ class Insurer(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class InsurerLogo(models.Model):
+    """Contenu du logo officiel d'une compagnie (déposé au back-office ou par import_logos) : survit à un disque
+    éphémère, servi publiquement par /api/insurers/<code>/logo."""
+
+    insurer = models.OneToOneField(Insurer, on_delete=models.CASCADE, primary_key=True, related_name="logo_image",
+                                   verbose_name=_("compagnie"))
+    data = models.BinaryField(verbose_name=_("contenu"))
+    content_type = models.CharField(max_length=20, verbose_name=_("type"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("mis à jour le"))
+
+    class Meta:
+        verbose_name = _("logo de compagnie")
+        verbose_name_plural = _("logos de compagnie")
+
+    def __str__(self):
+        return f"{self.insurer} ({self.content_type})"
 
 
 class Product(models.Model):

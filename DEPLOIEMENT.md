@@ -32,10 +32,10 @@ Tout est décrit dans [`render.yaml`](render.yaml) (Blueprint), à la racine du 
   en une minute environ, et Django refait alors `migrate` et `seed_demo`. **Ouvrez le lien deux minutes
   avant la réunion** et passez une fois sur la connexion (cela réveille aussi Django).
 - **Fichiers éphémères** : sans disque persistant, `MEDIA_ROOT` et `PRIVATE_MEDIA_ROOT` sont dans le
-  conteneur. **Les photos de sinistre, les selfies, les pièces NIF / RC et les logos déposés disparaissent à
-  chaque redémarrage** (mise en veille comprise) ou déploiement. Les lignes restent en base : le back-office
-  affiche « introuvable » (404) pour ces fichiers, l'app affiche le sigle des compagnies à la place du logo.
-  `reset_demo` (§ 6) remet tout à plat.
+  conteneur. **Les photos de sinistre, les selfies et les pièces NIF / RC disparaissent à chaque
+  redémarrage** (mise en veille comprise) ou déploiement. Les lignes restent en base : le back-office affiche
+  « introuvable » (404) pour ces fichiers. `reset_demo` (§ 6) remet tout à plat. Les **logos des compagnies**,
+  eux, sont enregistrés dans la base (§ 8) : ils survivent aux redémarrages, pas à une nouvelle base.
 - **Base gratuite** : 1 Go, aucune sauvegarde, une seule base gratuite par espace de travail, et elle **expire
   30 jours après sa création** (puis 14 jours de grâce avant suppression) : à recréer chaque mois (§ 7).
 - **750 heures gratuites par mois** pour tout l'espace de travail. Deux services qui dorment la plupart du
@@ -131,6 +131,9 @@ nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'a
 2. `<web>` → l'accueil. `…/robots.txt` → `Disallow: /`.
 3. Connexion particulier : numéro `20 00 00 42` (n'importe quel `20 00 xx xx`), code `DEMO_OTP_CODE`, puis
    inscription (NNI `1234567890`, selfie, code PIN). Un autre numéro → « Seuls les numéros de démonstration sont acceptés ».
+   Paiement : identité vérifiée, puis selfie, puis **Payer** avec Bankily, Masrvi ou Sedad (tous trois branchés
+   sur le simulateur, rien n'est débité), puis « Confirmer le paiement (démonstration) ». Le contrat attend
+   ensuite la validation de l'assureur (portail `/assureur`, agent de la compagnie choisie).
 4. Espace pro (`/connexion?espace=pro`) : `agent@nasr.test` (ou mar, medina, iman) ou
    `entreprise@demo.test`, mot de passe `DEMO_PASSWORD`, code `DEMO_OTP_CODE`.
 
@@ -159,11 +162,12 @@ Pas de terminal sur l'offre gratuite : la commande tourne sur votre Mac et agit 
    DJANGO_ENV_FILE=/dev/null DJANGO_DEBUG=1 DEMO_MODE=1 \
    DEMO_PASSWORD='<le même que sur Render>' \
    DATABASE_URL='<External Database URL>' \
-   python manage.py reset_demo --yes --logos /nonexistent
+   python manage.py reset_demo --yes --logos logos/
    ```
 
-   `DJANGO_ENV_FILE=/dev/null` : le `.env` local n'est pas lu. `--logos /nonexistent` : les logos du Mac ne
-   sont pas référencés dans la base en ligne (le service ne les a pas).
+   `DJANGO_ENV_FILE=/dev/null` : le `.env` local n'est pas lu. `--logos logos/` : les 4 logos officiels du Mac
+   (`backend/logos/`) sont **enregistrés dans la base en ligne** (§ 8) ; sans ce dossier, `--logos /nonexistent`
+   et déposez-les ensuite au back-office.
 3. Render › `sanad-api` › **Manual Deploy** › *Restart service* : vide les fichiers déposés (photos, selfies,
    pièces) restés dans le conteneur.
 
@@ -185,19 +189,36 @@ agenda). Pour repartir :
 3. `sanad-api` › **Manual Deploy** › *Deploy latest commit* : au démarrage, `render-start.sh` lance
    `migrate` puis `seed_demo` (catalogue et comptes démo).
 4. Back-office : nouveau QR code (§ 5).
+5. **Redéposez les 4 logos** (une nouvelle base n'en a aucun) : § 8.
 
 ## 8. Logos
 
-`backend/logos/` (logos des compagnies) et `frontend/public/partners/` (logo Houwiyeti) sont **hors dépôt**
-(fichiers officiels, aucun partenariat signé) : Render ne les a donc pas.
+Les fichiers officiels restent **hors dépôt** : `backend/logos/` (logos des compagnies) et
+`frontend/public/partners/` (logo Houwiyeti). Render ne les a donc pas.
 
-- **Démo gratuite** : l'app affiche le **sigle** de chaque compagnie (NASR, MAR…) et un bouclier à la place
-  du logo Houwiyeti. C'est prévu et propre. Un logo déposé au back-office (Catalog › Insurers › Logo)
-  s'afficherait, mais disparaîtrait à la prochaine mise en veille (disque éphémère) : inutile ici.
-- **Pilote (disque persistant)** : déposez chaque logo au back-office (Catalog › Insurers › la compagnie ›
-  Logo) : il est enregistré sur le disque (`MEDIA_ROOT` monté) et survit aux déploiements. Le logo Houwiyeti
-  est compilé dans l'app : il ne pourra être mis en ligne qu'une fois son usage autorisé (il faudrait alors le
-  versionner, ou le servir depuis le disque).
+**Logos des compagnies : enregistrés dans la base**, pas sur le disque (éphémère sur l'offre gratuite). Ils
+survivent aux mises en veille et aux déploiements, mais **pas à une nouvelle base** : à redéposer après chaque
+recréation (§ 7) et après `reset_demo` lancé sans `--logos logos/` (§ 6). Sans logo, l'app affiche le sigle de
+la compagnie (NASR, MAR…).
+
+Deux façons de les déposer :
+
+- **Back-office** : `<web>/admin/` › Catalogue › Compagnies d'assurance › la compagnie › **Nouveau logo** ›
+  Enregistrer (PNG, JPEG, WebP ou SVG, 512 Ko au plus ; type vérifié sur le contenu, SVG nettoyé de tout
+  script). L'aperçu s'affiche sur la fiche. « Retirer le logo » le supprime. Chaque dépôt est journalisé
+  (« insurer.logo_updated »).
+- **Depuis le Mac**, les 4 d'un coup (fichiers nommés `nasr`, `mar`, `medina`, `iman`) :
+
+  ```bash
+  cd backend && source .venv/bin/activate
+  DJANGO_ENV_FILE=/dev/null DJANGO_DEBUG=1   DATABASE_URL='<External Database URL>'   python manage.py import_logos logos/
+  ```
+
+Le logo est public (comme le nom de la compagnie) : servi à `/api/insurers/<code>/logo`, mis en cache par les
+navigateurs, et repris sur les attestations PDF.
+
+**Logo Houwiyeti** : compilé dans l'app, il ne peut pas venir de la base. Sur la démo, un bouclier le remplace
+(prévu). Il ne pourra être mis en ligne qu'une fois son usage autorisé.
 
 ## 9. Adresse IP du client et `NUM_PROXIES`
 

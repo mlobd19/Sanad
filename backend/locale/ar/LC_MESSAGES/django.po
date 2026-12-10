@@ -1467,3 +1467,36 @@ msgstr "صور ذاتية للهوية"
 
 msgid "À contrôler"
 msgstr "للتحقق"
+
+msgid "Fichier officiel fourni par la compagnie : PNG, JPEG, WebP ou SVG, 512 Ko au plus. Enregistré dans la base."
+msgstr "الملف الرسمي المقدَّم من الشركة: PNG أو JPEG أو WebP أو SVG، بحد أقصى 512 كيلوبايت. يُحفظ في قاعدة البيانات."
+
+msgid "Fichier vide."
+msgstr "الملف فارغ."
+
+msgid "Format non reconnu : PNG, JPEG, WebP ou SVG."
+msgstr "صيغة غير معروفة: PNG أو JPEG أو WebP أو SVG."
+
+msgid "Logo trop lourd : 512 Ko au plus."
+msgstr "الشعار كبير جدا: 512 كيلوبايت على الأكثر."
+
+msgid "SVG refusé : entités interdites."
+msgstr "ملف SVG مرفوض: الكيانات غير مسموح بها."
+
+msgid "logo de compagnie"
+msgstr "شعار الشركة"
+
+msgid "logos de compagnie"
+msgstr "شعارات الشركات"
+
+msgid "nouveau logo"
+msgstr "شعار جديد"
+
+msgid "retirer le logo"
+msgstr "إزالة الشعار"
+
+msgid "type du logo"
+msgstr "نوع الشعار"
+
+msgid "version du logo"
+msgstr "إصدار الشعار"

@@ -121,6 +121,8 @@ const fr = {
   pay: "Payer {amount}",
   waitingConfirm: "En attente de votre confirmation dans l'application de paiement…",
   simulate: "Simuler la confirmation (développement)",
+  demoConfirm: "Confirmer le paiement (démonstration)",
+  demoPayNote: "Démonstration : aucune demande n'arrive sur votre téléphone et rien n'est débité. Confirmez ici.",
   waitingInsurer: "Paiement confirmé. L'assureur valide votre contrat ; vous recevrez l'attestation par SMS.",
   // Contrat / attestation
   contractTitle: "Mon contrat",
@@ -734,6 +736,8 @@ const ar: Record<Key, string> = {
   pay: "ادفع {amount}",
   waitingConfirm: "في انتظار تأكيدك في تطبيق الدفع…",
   simulate: "محاكاة التأكيد (للتطوير)",
+  demoConfirm: "تأكيد الدفع (عرض تجريبي)",
+  demoPayNote: "عرض تجريبي: لن يصلك أي طلب على هاتفك ولن يُخصم أي مبلغ. أكّد هنا.",
   waitingInsurer: "تم تأكيد الدفع. شركة التأمين تراجع عقدك، وستصلك الشهادة برسالة نصية.",
   contractTitle: "عقدي",
   paymentConfirmed: "تم تأكيد الدفع · العقد ساري",

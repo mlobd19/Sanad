@@ -358,7 +358,12 @@ compile_translations` ; sinon le test des traductions échoue.
 - **RC automobile : tarif homologué par l'État**, donc identique chez tous les
   assureurs. La comparaison joue sur les formules étendues et le service.
 - Paiements : ne jamais activer une police sans callback valide (signature,
-  montant exact). Le fournisseur `simulated` est interdit en production.
+  montant exact). Le fournisseur `simulated` est interdit en production. **En DEMO_MODE** (simulateur actif),
+  l'écran de paiement propose Bankily, Masrvi et Sedad (`providers.DEMO_OPERATORS`, `DemoOperatorProvider` :
+  contrat et secret du simulateur, nom de l'opérateur gardé sur le paiement) et le bouton « Confirmer le
+  paiement (démonstration) » (API : `simulator` = `demo` ; `dev` en développement → « Simuler la confirmation
+  (développement) ») ; hors DEMO_MODE, ces noms renvoient aux vrais adaptateurs (non écrits, refusés).
+  Écran de paiement : identité, puis selfie (seul le bandeau de l'étape manquante s'affiche), puis Payer.
 - Aucune donnée de compte mobile money stockée ; seules les références.
 - Pièces justificatives (NIF / RC des entreprises) et selfies d'identité : stockage privé (`PRIVATE_MEDIA_ROOT`,
   `accounts/storage.py`), type vérifié sur le contenu, jamais d'URL publique ;
@@ -385,7 +390,12 @@ compile_translations` ; sinon le test des traductions échoue.
   comme de vrais tarifs.
 - **Logos des compagnies** : uniquement les fichiers officiels fournis par les
   compagnies, déposés dans `backend/logos/` (hors dépôt git). Ne jamais
-  télécharger, recréer ni dessiner un logo de compagnie.
+  télécharger, recréer ni dessiner un logo de compagnie. **Enregistrés dans la base** (`catalog/logos.py`,
+  `InsurerLogo` à part pour ne pas alourdir les devis ; `Insurer.logo_type` / `logo_version`) : déposés au
+  back-office (fiche compagnie, « nouveau logo ») ou par `import_logos` (qui garde aussi la copie fichier en
+  local) ; type vérifié sur le contenu (PNG, JPEG, WebP, SVG nettoyé par liste blanche), 512 Ko au plus ; audit
+  « insurer.logo_updated » ; servis publiquement et en cache par `/api/insurers/<code>/logo?v=<version>`.
+  `logo_url` : la base, puis le fichier, sinon le sigle ; PDF : `logos.logo_bytes`.
 - **Logo Houwiyeti** (boutons « Vérifier avec Houwiyeti » : Profil, inscription étape 3, paiement) :
   fichier officiel `frontend/public/partners/houwiyeti.png` (hors dépôt git, `LISEZMOI.md`),
   `components/HouwiyetiMark.tsx`, découpé en cercle ; sans fichier, un bouclier. Même règle : jamais

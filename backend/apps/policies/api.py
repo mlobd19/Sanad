@@ -72,11 +72,10 @@ class IsCustomer(BasePermission):
 
 
 def logo_url(insurer):
-    """Adresse du logo ; None (l'app affiche le sigle) s'il n'y en a pas ou si son fichier a disparu (démo sur
-    un disque éphémère : les fichiers déposés ne survivent pas à un redémarrage)."""
-    if not insurer.logo or not insurer.logo.storage.exists(insurer.logo.name):
-        return None
-    return insurer.logo.url
+    """Adresse du logo (catalog/logos.py : la base, puis le fichier, sinon None et l'app affiche le sigle)."""
+    from apps.catalog.logos import logo_url as catalog_logo_url
+
+    return catalog_logo_url(insurer)
 
 
 class QuoteSerializer(serializers.ModelSerializer):

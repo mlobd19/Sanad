@@ -262,7 +262,11 @@ export type Policy = {
 
 export type Provider = { code: string; label: string };
 
-export type PaymentStart = { payment_id: string; reference: string; amount: number; instructions: string };
+/** `simulator` : confirmation par l'app, « demo » (opérateur de démonstration, DEMO_MODE) ou « dev » (simulateur
+ *  en développement) ; "" pour un vrai paiement, confirmé seulement par l'opérateur. */
+export type PaymentStart = {
+  payment_id: string; reference: string; amount: number; instructions: string; simulator?: "demo" | "dev" | "";
+};
 
 // --- Portail assureur ---------------------------------------------------------
 
