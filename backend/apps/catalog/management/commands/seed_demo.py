@@ -86,6 +86,26 @@ def demo_password() -> str:
     return settings.DEMO_PASSWORD if settings.DEMO_MODE else ""
 
 
+def _sync_demo_password(user) -> bool:
+    """Compte démo : mot de passe remis à DEMO_PASSWORD et blocage levé, à chaque seed_demo (chaque démarrage).
+
+    DEMO_PASSWORD (Render) est la seule référence : changé dans Render, il s'applique au redémarrage suivant, et
+    un mot de passe changé sur un compte démo partagé ne verrouille plus la démo. Hors DEMO_MODE (ou sans
+    DEMO_PASSWORD) : rien ne change. Le hachage n'est refait que si le mot de passe diffère, pour ne pas fermer
+    les sessions du back-office à chaque démarrage. Renvoie True si le compte est à enregistrer."""
+    password = demo_password()
+    if not password:
+        return False
+    changed = False
+    if not user.has_usable_password() or not user.check_password(password):
+        user.set_password(password)
+        changed = True
+    if user.failed_logins or user.locked_until:
+        user.failed_logins, user.locked_until = 0, None
+        changed = True
+    return changed
+
+
 class Command(BaseCommand):
     help = "Crée le catalogue auto de démonstration (4 compagnies, tarifs fictifs) et un agent démo par compagnie."
 
@@ -161,10 +181,9 @@ class Command(BaseCommand):
         )
 
     def _demo_login(self, agent, slug):
-        """Email agent@<code>.test ; mot de passe démo seulement en DEMO_MODE, sans écraser un mot de passe choisi."""
+        """Email agent@<code>.test ; mot de passe démo seulement en DEMO_MODE (voir _sync_demo_password)."""
         agent.email = agent.email or f"agent@{slug}.test"
-        if demo_password() and not agent.has_usable_password():
-            agent.set_password(demo_password())
+        _sync_demo_password(agent)
         agent.save()
 
     def _demo_staff_and_company(self):
@@ -179,8 +198,7 @@ class Command(BaseCommand):
         if staff is None:
             staff = User.objects.create_user(DEMO_STAFF_PHONE, role=User.Role.STAFF, full_name="Équipe Sanad (démo)")
         staff.role, staff.is_staff, staff.is_superuser = User.Role.STAFF, True, False
-        if demo_password() and not staff.has_usable_password():
-            staff.set_password(demo_password())
+        _sync_demo_password(staff)
         staff.save()
         staff.groups.add(staff_group())
 
@@ -199,8 +217,7 @@ class Command(BaseCommand):
         if admin.phone != DEMO_COMPANY_PHONE:  # ancien numéro hors du préfixe de démonstration
             admin.phone = DEMO_COMPANY_PHONE
             admin.save(update_fields=["phone"])
-        if demo_password() and not admin.has_usable_password():
-            admin.set_password(demo_password())
+        if _sync_demo_password(admin):
             admin.save()
         Membership.objects.get_or_create(user=admin, defaults={"company": company, "role": Membership.Role.ADMIN})
 

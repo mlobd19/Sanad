@@ -232,7 +232,24 @@ def test_seed_sets_demo_password_only_in_demo_mode(db, settings):
     agent.refresh_from_db()
     assert agent.check_password(DEMO_PASSWORD)  # lu dans DEMO_PASSWORD, plus jamais en dur
 
-    agent.set_password(PASSWORD)  # un mot de passe choisi n'est jamais écrasé
+    # Compte démo partagé : DEMO_PASSWORD (Render) fait foi. Un autre mot de passe (DEMO_PASSWORD changé
+    # depuis, « mot de passe oublié ») et un blocage après trop d'échecs sont remis à zéro au démarrage suivant.
+    agent.set_password(PASSWORD)
+    agent.failed_logins, agent.locked_until = 5, timezone.now() + timedelta(minutes=15)
+    agent.save()
+    call_command("seed_demo", verbosity=0)
+    agent.refresh_from_db()
+    assert agent.check_password(DEMO_PASSWORD)
+    assert agent.failed_logins == 0 and agent.locked_until is None
+    assert step1(APIClient(), email="agent@mar.test", password=DEMO_PASSWORD).status_code == 200
+
+    hashed = agent.password  # mot de passe déjà à jour : pas de nouveau hachage (sessions back-office gardées)
+    call_command("seed_demo", verbosity=0)
+    agent.refresh_from_db()
+    assert agent.password == hashed
+
+    settings.DEMO_MODE = False  # hors démo : jamais touché
+    agent.set_password(PASSWORD)
     agent.save()
     call_command("seed_demo", verbosity=0)
     agent.refresh_from_db()
