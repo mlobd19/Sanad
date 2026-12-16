@@ -91,3 +91,18 @@ def test_select_for_update_outside_a_transaction_fails_like_postgresql():
         list(Insurer.objects.select_for_update())
     with transaction.atomic():
         list(Insurer.objects.select_for_update())
+
+
+@pytest.mark.django_db
+def test_select_for_update_on_an_outer_join_fails_like_postgresql():
+    """Garde-fou des tests (conftest) : sans lui, select_for_update().select_related("policy") (clé nullable)
+    passait sous SQLite et donnait une erreur 500 à la confirmation du paiement sur PostgreSQL (démo Render)."""
+    from django.db import NotSupportedError, transaction
+
+    from apps.payments.models import Payment
+
+    with transaction.atomic():
+        with pytest.raises(NotSupportedError):
+            list(Payment.objects.select_for_update().select_related("policy"))
+        list(Payment.objects.select_for_update(of=("self",)).select_related("policy"))
+        list(Payment.objects.select_for_update())

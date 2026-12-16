@@ -51,6 +51,28 @@ def _select_for_update_needs_a_transaction(monkeypatch):
     monkeypatch.setattr(QuerySet, "select_for_update", select_for_update)
 
 
+@pytest.fixture(autouse=True)
+def _select_for_update_refuses_outer_joins(monkeypatch):
+    """Comme PostgreSQL : FOR UPDATE refusé sur une jointure externe (select_related d'une clé nullable).
+
+    SQLite ignore FOR UPDATE : sans ce garde-fou, select_for_update().select_related("policy") (Payment.policy
+    nullable) passait les tests et donnait une erreur 500 à la confirmation du paiement sur la démo Render.
+    select_for_update(of=("self",)) verrouille la seule table principale : PostgreSQL l'accepte, ici aussi."""
+    from django.db import NotSupportedError
+    from django.db.models.sql.compiler import SQLCompiler
+
+    original = SQLCompiler.as_sql
+
+    def as_sql(self, *args, **kwargs):
+        sql, params = original(self, *args, **kwargs)
+        query = self.query
+        if query.select_for_update and not query.select_for_update_of and "LEFT OUTER JOIN" in sql:
+            raise NotSupportedError("FOR UPDATE cannot be applied to the nullable side of an outer join")
+        return sql, params
+
+    monkeypatch.setattr(SQLCompiler, "as_sql", as_sql)
+
+
 @pytest.fixture
 def demo(db):
     call_command("seed_demo", verbosity=0)

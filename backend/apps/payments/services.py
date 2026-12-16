@@ -97,10 +97,12 @@ def handle_callback(provider_name: str, body: bytes, headers) -> str:
                                    outcome=str(exc)[:80])
         raise
     with transaction.atomic():
+        # Pas de select_related("policy") : Payment.policy est nullable (paiement d'une commande), la jointure
+        # serait externe et PostgreSQL refuse FOR UPDATE dessus (erreur 500 à la confirmation). La police est
+        # relue et verrouillée plus bas, dans _apply.
         payment = (
             Payment.objects.select_for_update()
             .filter(provider=provider.name, external_ref=data.external_ref)
-            .select_related("policy")
             .first()
         )
         outcome = _apply(payment, data)
