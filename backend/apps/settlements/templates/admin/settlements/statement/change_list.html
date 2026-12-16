@@ -1,0 +1,16 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+<li><a href="{% url 'admin:settlements_statement_issue' %}">{% translate "Établir les relevés" %}</a></li>
+{% endblock %}
+
+{% block result_list %}
+<section class="sn-decision" aria-label="{% translate 'Prochain relevé' %}">
+  <div class="sn-grow">
+    <strong>{% blocktranslate with n=pending.contracts net=pending_net %}Pas encore sur un relevé : contrats acceptés {{ n }} · à reverser {{ net }}{% endblocktranslate %}</strong>
+    <p>{% translate "Sanad encaisse la prime, retient sa commission et reverse le solde à la compagnie sous 7 jours, avec le détail de chaque contrat (convention, article 6). Les remboursements de contrats acceptés passent sur le relevé suivant." %}</p>
+  </div>
+</section>
+{{ block.super }}
+{% endblock %}

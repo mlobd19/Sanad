@@ -286,23 +286,29 @@ export type InsurerPolicy = Policy & {
   decided_at: string | null;
 };
 
-export type CommissionMonth = { period: string; policies: number; premiums: number; amount: number; paid: number; due: number };
-
-export type CommissionItem = {
-  id: number;
-  policy_id: number;
-  plate: string;
-  product: string;
-  premium: number;
-  rate: string;
-  amount: number;
-  period: string;
-  branch: Branch;
-  is_paid: boolean;
-  created_at: string;
+export type SettlementTotals = {
+  contracts: number; premiums: number; commission: number; refunds: number; refund_commission: number;
+  refund_count: number; net: number;
 };
 
-export type InsurerCommissions = { indicative: boolean; months: CommissionMonth[]; items: CommissionItem[] };
+export type StatementStatus = "to_pay" | "partial" | "paid";
+
+export type Statement = {
+  id: number; number: string; period_start: string; period_end: string; contracts: number; premiums: number;
+  commission: number; refunds: number; refund_commission: number; net: number; remitted: number; remaining: number;
+  status: StatementStatus; due_on: string; remittances: { amount: number; paid_on: string; reference: string }[];
+};
+
+export type SettlementMonth = {
+  period: string; contracts: number; premiums: number; commission: number; refunds: number; net: number;
+  remitted: number; claims: number; complaints: number;
+};
+
+/** Reversements de la compagnie (convention, articles 6 et 13) : prochain relevé, relevés, suivi mensuel. */
+export type InsurerSettlements = {
+  indicative: boolean; remittance_days: number; pending: SettlementTotals; statements: Statement[];
+  months: SettlementMonth[];
+};
 
 // --- Espace entreprise ------------------------------------------------------------------
 

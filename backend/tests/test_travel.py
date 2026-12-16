@@ -449,7 +449,7 @@ def test_auto_claim_refuses_travel_kinds(customer_client, auto_insurer):
 # --- Portail assureur ---------------------------------------------------------------------------------------------------
 
 
-def test_insurer_filters_policies_and_commissions_by_product(customer_client, auto_insurer):
+def test_insurer_filters_policies_by_product(customer_client, auto_insurer):
     active_trip_policy(customer_client, auto_insurer)
     _, pay = buy(customer_client, insurer="iman", plate="5555AB00")
     simulate_callback(APIClient(), pay["reference"], pay["amount"])
@@ -459,7 +459,6 @@ def test_insurer_filters_policies_and_commissions_by_product(customer_client, au
     assert [p["branch"] for p in travel] == ["travel"]
     assert travel[0]["trip"]["travelers"][0]["verification"] == "verified"
     assert {p["branch"] for p in agent.get("/api/insurer/policies").data} == {"auto", "travel"}
-    assert [c["branch"] for c in agent.get("/api/insurer/commissions?branch=travel").data["items"]] == ["travel"]
     assert agent.get("/api/insurer/policies?branch=boat").status_code == 400
 
 

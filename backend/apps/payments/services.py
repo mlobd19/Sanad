@@ -164,6 +164,9 @@ def _refund(payment: Payment, note: str, actor=None, amount: int | None = None, 
         refund.note = f"{note} · {exc}"[:255]
         logger.exception("Remboursement en échec pour le paiement %s", payment.pk)
     refund.save()
+    from apps.settlements.services import record_refund
+
+    record_refund(refund)  # contrat déjà accepté : imputé sur le prochain reversement (convention, article 6)
     if payment.refunded_amount >= payment.amount:
         payment.status = Payment.Status.REFUNDED
         payment.save(update_fields=["status"])

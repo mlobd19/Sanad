@@ -138,7 +138,7 @@ class Command(BaseCommand):
         for slug, name, legal, agent_phone, offers in COMPANIES:
             insurer, _ = Insurer.objects.update_or_create(
                 slug=slug,
-                defaults={"name": name, "legal_name": legal, "commission_rate": Decimal("0.1500"),
+                defaults={"name": name, "legal_name": legal, "commission_rate": Decimal("0.1000"),
                           "assistance_phone": ASSISTANCE_PHONES[slug],
                           "auto_validate": False, "integration": Insurer.Integration.PORTAL, "is_active": True},
             )

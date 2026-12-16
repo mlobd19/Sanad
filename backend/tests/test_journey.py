@@ -84,7 +84,7 @@ def test_full_auto_journey(customer_client, agent_client, outbox, django_capture
     assert att["number"].startswith("SN-") and att["status"] == "valid"
     assert any(m["channel"] == "sms" and att["number"] in m["body"] for m in outbox)  # attestation par SMS
 
-    assert Commission.objects.get(policy_id=policy["id"]).amount == 3375  # 15 % de 22 500
+    assert Commission.objects.get(policy_id=policy["id"]).amount == 2250  # 10 % de 22 500 (convention : 5 à 10 %)
 
     token = att["verify_url"].rsplit("/", 1)[-1]
     check = APIClient().get(f"/api/verify/{token}").data

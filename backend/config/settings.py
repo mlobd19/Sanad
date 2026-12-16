@@ -84,6 +84,8 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.attestations",
     "apps.notifications",
+    "apps.settlements",
+    "apps.complaints",
 ]
 
 MIDDLEWARE = [
@@ -256,6 +258,10 @@ PAYMENT_CALLBACK_SECRETS = {
 
 # Plafond d'une transaction mobile money (MRU) ; 0 = pas de plafond. À renseigner avec les opérateurs.
 PAYMENT_MAX_AMOUNT = int(env("PAYMENT_MAX_AMOUNT", 0))
+# Convention de distribution, annexe 2 : reversement des primes aux compagnies sous 7 jours après l'arrêté du
+# relevé (apps.settlements) ; réponse à une réclamation sous 15 jours (apps.complaints).
+REMITTANCE_DAYS = int(env("REMITTANCE_DAYS", 7))
+COMPLAINT_ANSWER_DAYS = int(env("COMPLAINT_ANSWER_DAYS", 15))
 # Bouton « simuler la confirmation » : développement ou démonstration uniquement.
 ENABLE_PAYMENT_SIMULATOR = (DEBUG or DEMO_MODE) and "simulated" in PAYMENT_PROVIDERS
 

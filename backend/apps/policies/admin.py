@@ -342,10 +342,11 @@ class ClaimAdmin(admin.ModelAdmin):
 
 @admin.register(Commission)
 class CommissionAdmin(ReadOnlyMixin, admin.ModelAdmin):
-    list_display = ("policy", "insurer", "rate_display", "amount_display", "period", "paid_display")
-    list_filter = (PolicyBranchFilter, "insurer", "period", "is_paid")
-    readonly_fields = ("policy", "insurer", "rate", "amount", "period", "is_paid", "created_at")
-    actions = ["mark_paid"]
+    """Commission retenue par Sanad sur chaque contrat accepté ; le reversement se suit dans « Reversements »."""
+
+    list_display = ("policy", "insurer", "rate_display", "amount_display", "period")
+    list_filter = (PolicyBranchFilter, "insurer", "period")
+    readonly_fields = ("policy", "insurer", "rate", "amount", "period", "created_at")
 
     @admin.display(description=_("taux"), ordering="rate")
     def rate_display(self, c):
@@ -354,14 +355,3 @@ class CommissionAdmin(ReadOnlyMixin, admin.ModelAdmin):
     @admin.display(description=_("montant"), ordering="amount")
     def amount_display(self, c):
         return format_html('<span class="sn-mono">{}</span>', mru(c.amount))
-
-    @admin.display(description=_("payée"), ordering="is_paid")
-    def paid_display(self, c):
-        return pill("ok" if c.is_paid else "warn", gettext("Payée") if c.is_paid else gettext("À payer"),
-                    "ok" if c.is_paid else "warn")
-
-    @admin.action(description=_("Marquer comme payées"))
-    def mark_paid(self, request, queryset):
-        n = queryset.filter(is_paid=False).update(is_paid=True)
-        self.message_user(request, gettext("%(n)s commission(s) marquée(s) comme payée(s).") % {"n": n},
-                          messages.SUCCESS)

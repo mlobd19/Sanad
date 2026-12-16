@@ -239,6 +239,10 @@ def _activate(policy: Policy, actor, insurer_reference: str = "") -> Policy:
         amount=amount,
         period=timezone.localdate().strftime("%Y-%m"),
     )
+    # Sanad encaisse, retient sa commission et reverse le solde à la compagnie (convention, article 6).
+    from apps.settlements.services import record_acceptance
+
+    record_acceptance(policy, amount)
     record("policy.activated", policy, actor=actor)
     if policy.is_travel:
         issue_travel_attestations(policy)  # une par voyageur
@@ -353,8 +357,8 @@ def policies_due_for_reminder(days: int, today: date | None = None):
 # Toutes les lectures partent de la compagnie de l'agent : un agent ne voit jamais
 # les polices ni les commissions d'une autre compagnie.
 
-# Taux de commission provisoire (15 %) tant que les contrats de partenariat ne sont
-# pas signés : les montants sont affichés comme indicatifs.
+# Taux de commission provisoire (10 % en démonstration ; la convention le fixe entre 5 et 10 % par produit)
+# tant que les contrats de partenariat ne sont pas signés : les montants sont affichés comme indicatifs.
 COMMISSION_RATES_INDICATIVE = True
 
 
@@ -398,34 +402,6 @@ def insurer_policies(agent, statuses: list[str] | None = None, branch: str | Non
 def insurer_policy(agent, policy_id: int) -> Policy:
     """Police de la compagnie de l'agent ; Policy.DoesNotExist pour toute autre compagnie."""
     return insurer_policies(agent).get(pk=policy_id)
-
-
-def insurer_commissions(agent, branch: str | None = None) -> dict:
-    """Relevés mensuels et détail des commissions de la compagnie de l'agent (filtre facultatif par produit)."""
-    insurer = agent_insurer(agent)
-    qs = Commission.objects.filter(insurer=insurer)
-    if branch:
-        qs = qs.filter(policy__product__branch=branch)
-    months = (
-        qs.values("period")
-        .annotate(
-            policies=Count("id"),
-            premiums=Sum("policy__premium"),
-            total=Sum("amount"),
-            paid=Sum("amount", filter=Q(is_paid=True), default=0),
-        )
-        .order_by("-period")
-    )
-    items = qs.select_related("policy__asset", "policy__product").order_by("-period", "-created_at")
-    return {
-        "indicative": COMMISSION_RATES_INDICATIVE,
-        "months": [
-            {"period": m["period"], "policies": m["policies"], "premiums": m["premiums"],
-             "amount": m["total"], "paid": m["paid"], "due": m["total"] - m["paid"]}
-            for m in months
-        ],
-        "items": items,
-    }
 
 
 # --- Sinistres ------------------------------------------------------------------------

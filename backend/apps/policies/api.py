@@ -526,32 +526,6 @@ class InsurerDecisionView(APIView):
         return Response(InsurerPolicySerializer(policy).data)
 
 
-class CommissionSerializer(serializers.ModelSerializer):
-    policy_id = serializers.IntegerField(source="policy.id")
-    plate = serializers.CharField(source="policy.asset.reference")  # voyage : codes des pays
-    product = serializers.CharField(source="policy.product.name")
-    branch = serializers.CharField(source="policy.product.branch")
-    premium = serializers.IntegerField(source="policy.premium")
-
-    class Meta:
-        model = Commission
-        fields = ["id", "policy_id", "plate", "product", "branch", "premium", "rate", "amount", "period", "is_paid",
-                  "created_at"]
-
-
-class InsurerCommissionView(APIView):
-    permission_classes = [IsInsurerAgent]
-
-    @django_errors
-    def get(self, request):
-        data = services.insurer_commissions(request.user, services.parse_branch(request.query_params.get("branch")))
-        return Response({
-            "indicative": data["indicative"],
-            "months": data["months"],
-            "items": CommissionSerializer(data["items"], many=True).data,
-        })
-
-
 class InsurerClaimSerializer(ClaimSerializer):
     policy = serializers.SerializerMethodField()
     customer = serializers.SerializerMethodField()

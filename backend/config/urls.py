@@ -10,6 +10,7 @@ from apps.catalog import views as catalog
 from apps.companies import api as companies
 from apps.payments import api as payments
 from apps.policies import api as policies
+from apps.settlements import api as settlements
 
 from .health import health
 
@@ -86,7 +87,9 @@ api = [
     # Portail assureur
     path("insurer/me", policies.InsurerMeView.as_view()),
     path("insurer/policies", policies.InsurerPolicyListView.as_view()),
-    path("insurer/commissions", policies.InsurerCommissionView.as_view()),
+    path("insurer/settlements", settlements.InsurerSettlementsView.as_view()),
+    path("insurer/statements/<int:pk>", settlements.InsurerStatementView.as_view()),
+    path("insurer/statements/<int:pk>/csv", settlements.InsurerStatementCsvView.as_view()),
     path("insurer/policies/<int:policy_id>/<str:decision>", policies.InsurerDecisionView.as_view()),
     path("insurer/claims", policies.InsurerClaimListView.as_view()),
     path("insurer/claims/<int:claim_id>/photos/<int:photo_id>", policies.InsurerClaimPhotoView.as_view()),

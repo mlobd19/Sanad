@@ -293,12 +293,14 @@ class ClaimPhoto(models.Model):
 
 
 class Commission(models.Model):
+    """Commission de Sanad sur un contrat accepté, retenue sur la prime encaissée (convention, article 7).
+    Le reversement à la compagnie (prime moins commission) se suit dans apps.settlements."""
+
     policy = models.OneToOneField(Policy, on_delete=models.PROTECT, related_name="commission", verbose_name=_("police"))
     insurer = models.ForeignKey("catalog.Insurer", on_delete=models.PROTECT, related_name="commissions", verbose_name=_("compagnie"))
     rate = models.DecimalField(max_digits=5, decimal_places=4, verbose_name=_("taux"))
     amount = models.PositiveIntegerField(help_text=_("MRU"), verbose_name=_("montant (MRU)"))
     period = models.CharField(max_length=7, db_index=True, help_text=_("Mois du relevé, AAAA-MM."), verbose_name=_("mois"))
-    is_paid = models.BooleanField(default=False, verbose_name=_("payée"))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("créée le"))
 
     class Meta:

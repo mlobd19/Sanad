@@ -1500,3 +1500,320 @@ msgstr "نوع الشعار"
 
 msgid "version du logo"
 msgstr "إصدار الشعار"
+
+# Reversements aux compagnies, réclamations, reporting BCM
+
+msgid "%(date)s · en retard"
+msgstr "%(date)s · متأخر"
+
+msgid "%(insurer)s : solde négatif ou nul (remboursements), reporté sur le prochain relevé."
+msgstr "%(insurer)s: رصيد سالب أو معدوم (مبالغ مستردة)، يُرحَّل إلى الكشف التالي."
+
+msgid "%(n)s en retard"
+msgstr "%(n)s متأخرة"
+
+msgid "%(n)s relevé(s) établi(s)."
+msgstr "أُعد %(n)s كشف."
+
+msgid "%(n)s réclamation(s) répondue(s)."
+msgstr "تم الرد على %(n)s شكوى."
+
+msgid "Application"
+msgstr "التطبيق"
+
+msgid "Archive ZIP de fichiers CSV pour la période : synthèse par compagnie et par produit, contrats acceptés, encaissements, remboursements, sinistres, réclamations et reversements aux compagnies."
+msgstr "أرشيف ZIP لملفات CSV عن الفترة: ملخص حسب الشركة والمنتج، العقود المقبولة، التحصيلات، المبالغ المستردة، الحوادث، الشكاوى والتحويلات إلى الشركات."
+
+msgid "Arrêté au (inclus)"
+msgstr "حتى تاريخ (ضمناً)"
+
+msgid "Au (inclus)"
+msgstr "إلى (ضمناً)"
+
+msgid "Aucun relevé à établir à cette date."
+msgstr "لا يوجد كشف يُعد في هذا التاريخ."
+
+msgid "Aucune donnée personnelle : chaque ligne porte le numéro de contrat Sanad. Format provisoire, à adapter au format défini par les services de la Banque Centrale. Chaque export est inscrit au journal d'audit."
+msgstr "لا توجد أي بيانات شخصية: يحمل كل سطر رقم عقد سند. صيغة مؤقتة، تُكيَّف مع الصيغة التي تحددها مصالح البنك المركزي. يُسجَّل كل تصدير في سجل التدقيق."
+
+msgid "Compagnie"
+msgstr "الشركة"
+
+msgid "Contrat accepté"
+msgstr "عقد مقبول"
+
+msgid "Courrier ou visite"
+msgstr "بريد أو زيارة"
+
+msgid "Date du virement"
+msgstr "تاريخ التحويل"
+
+msgid "Date invalide."
+msgstr "تاريخ غير صالح."
+
+msgid "Du"
+msgstr "من"
+
+msgid "Détail par contrat (CSV)"
+msgstr "التفصيل حسب العقد (CSV)"
+
+msgid "E-mail"
+msgstr "البريد الإلكتروني"
+
+msgid "Enregistrer la réponse"
+msgstr "تسجيل الرد"
+
+msgid "Enregistrer le virement"
+msgstr "تسجيل التحويل"
+
+msgid "Enregistrer un virement…"
+msgstr "تسجيل تحويل…"
+
+msgid "Garanties"
+msgstr "الضمانات"
+
+msgid "La date de début doit précéder la date de fin."
+msgstr "يجب أن يسبق تاريخ البداية تاريخ النهاية."
+
+msgid "La période doit être terminée (au plus tard hier)."
+msgstr "يجب أن تكون الفترة منتهية (أمس على الأكثر)."
+
+msgid "MRU ; négatif pour un remboursement"
+msgstr "أوقية ؛ سالب في حالة الاسترداد"
+
+msgid "MRU ; négative pour un remboursement"
+msgstr "أوقية ؛ سالبة في حالة الاسترداد"
+
+msgid "Montant (MRU)"
+msgstr "المبلغ (أوقية)"
+
+msgid "Montant ou date invalide."
+msgstr "مبلغ أو تاريخ غير صالح."
+
+msgid "Note (facultative)"
+msgstr "ملاحظة (اختيارية)"
+
+msgid "Ouverte"
+msgstr "مفتوحة"
+
+msgid "Paiement ou remboursement"
+msgstr "الدفع أو الاسترداد"
+
+msgid "Pas encore sur un relevé : contrats acceptés %(n)s · à reverser %(net)s"
+msgstr "لم تُدرج بعد في كشف: العقود المقبولة %(n)s · المبلغ الواجب تحويله %(net)s"
+
+msgid "Prime moins commission, sous 7 jours (convention, article 6)"
+msgstr "القسط ناقص العمولة، خلال 7 أيام (الاتفاقية، المادة 6)"
+
+msgid "Prochain relevé"
+msgstr "الكشف التالي"
+
+msgid "Relevé entièrement reversé à la compagnie."
+msgstr "حُوِّل الكشف بالكامل إلى الشركة."
+
+msgid "Relevés à reverser aux compagnies"
+msgstr "كشوف واجبة التحويل إلى الشركات"
+
+msgid "Remboursement"
+msgstr "استرداد"
+
+msgid "Reporting"
+msgstr "التقارير"
+
+msgid "Reporting à la Banque Centrale"
+msgstr "التقارير إلى البنك المركزي"
+
+msgid "Reprise de la police si elle est indiquée."
+msgstr "تؤخذ من الوثيقة إذا تمت الإشارة إليها."
+
+msgid "Reste à reverser : %(remaining)s MRU, avant le %(due)s."
+msgstr "المتبقي للتحويل: %(remaining)s أوقية، قبل %(due)s."
+
+msgid "Reversement"
+msgstr "التحويل"
+
+msgid "Reversements"
+msgstr "التحويلات"
+
+msgid "Reversé"
+msgstr "محوَّل"
+
+msgid "Reversé en partie"
+msgstr "محوَّل جزئياً"
+
+msgid "Réclamations"
+msgstr "الشكاوى"
+
+msgid "Réclamations sans réponse"
+msgstr "شكاوى دون رد"
+
+msgid "Référence du virement"
+msgstr "مرجع التحويل"
+
+msgid "Répondre à la réclamation"
+msgstr "الرد على الشكوى"
+
+msgid "Répondre…"
+msgstr "الرد…"
+
+msgid "Répondue"
+msgstr "تم الرد عليها"
+
+msgid "Réponse (obligatoire)"
+msgstr "الرد (إلزامي)"
+
+msgid "Réponse apportée au réclamant, par Sanad ou par la compagnie (article 9 de la convention). Elle est gardée au registre et comptée dans le reporting."
+msgstr "الرد المقدَّم إلى صاحب الشكوى، من سند أو من الشركة (المادة 9 من الاتفاقية). يُحفظ في السجل ويُحتسب في التقارير."
+
+msgid "Réponse sous 15 jours (convention, annexe 2)"
+msgstr "الرد خلال 15 يوماً (الاتفاقية، الملحق 2)"
+
+msgid "Sanad"
+msgstr "سند"
+
+msgid "Sanad encaisse la prime, retient sa commission et reverse le solde à la compagnie sous 7 jours, avec le détail de chaque contrat (convention, article 6). Les remboursements de contrats acceptés passent sur le relevé suivant."
+msgstr "يحصّل سند القسط، ويقتطع عمولته، ويحوّل الباقي إلى الشركة خلال 7 أيام مع تفصيل كل عقد (الاتفاقية، المادة 6). تُدرج مبالغ استرداد العقود المقبولة في الكشف التالي."
+
+msgid "Sinistre"
+msgstr "حادث"
+
+msgid "Souscription"
+msgstr "الاكتتاب"
+
+msgid "Télécharger le reporting"
+msgstr "تنزيل التقرير"
+
+msgid "Téléphone"
+msgstr "الهاتف"
+
+msgid "Un relevé par compagnie, avec les contrats acceptés et les remboursements pas encore relevés jusqu'à la date d'arrêt incluse. Échéance du reversement : 7 jours après cette date."
+msgstr "كشف لكل شركة، يضم العقود المقبولة والمبالغ المستردة غير المدرجة بعد في كشف حتى تاريخ الإقفال ضمناً. أجل التحويل: 7 أيام بعد هذا التاريخ."
+
+msgid "Virement"
+msgstr "تحويل"
+
+msgid "Virement enregistré."
+msgstr "سُجل التحويل."
+
+msgid "Virement fait à %(insurer)s depuis le compte des fonds des assurés. Reste à reverser : %(remaining)s."
+msgstr "تحويل إلى %(insurer)s من حساب أموال المؤمَّن لهم. المتبقي للتحويل: %(remaining)s."
+
+msgid "Virement pour le relevé %(number)s"
+msgstr "تحويل للكشف %(number)s"
+
+msgid "arrêté au"
+msgstr "حتى تاريخ"
+
+msgid "commission (MRU)"
+msgstr "العمولة (أوقية)"
+
+msgid "commission annulée (MRU)"
+msgstr "العمولة الملغاة (أوقية)"
+
+msgid "commission de Sanad (MRU)"
+msgstr "عمولة سند (أوقية)"
+
+msgid "contrats acceptés"
+msgstr "العقود المقبولة"
+
+msgid "date du virement"
+msgstr "تاريخ التحويل"
+
+msgid "du"
+msgstr "من"
+
+msgid "enregistré le"
+msgstr "سُجل في"
+
+msgid "enregistré par"
+msgstr "سجله"
+
+msgid "enregistrée le"
+msgstr "سُجلت في"
+
+msgid "enregistrée par"
+msgstr "سجلها"
+
+msgid "ligne de reversement"
+msgstr "سطر تحويل"
+
+msgid "lignes de reversement"
+msgstr "أسطر التحويل"
+
+msgid "objet de la réclamation"
+msgstr "موضوع الشكوى"
+
+msgid "primes (MRU)"
+msgstr "الأقساط (أوقية)"
+
+msgid "primes remboursées (MRU)"
+msgstr "الأقساط المستردة (أوقية)"
+
+msgid "relevé"
+msgstr "الكشف"
+
+msgid "relevé de reversement"
+msgstr "كشف تحويل"
+
+msgid "relevés de reversement"
+msgstr "كشوف التحويل"
+
+msgid "reversé"
+msgstr "المحوَّل"
+
+msgid "reversé (MRU)"
+msgstr "المحوَّل (أوقية)"
+
+msgid "reçue le"
+msgstr "وردت في"
+
+msgid "réclamation"
+msgstr "شكوى"
+
+msgid "réclamations"
+msgstr "شكاوى"
+
+msgid "référence du virement"
+msgstr "مرجع التحويل"
+
+msgid "répondre avant le"
+msgstr "الرد قبل"
+
+msgid "répondue le"
+msgstr "تم الرد في"
+
+msgid "réponse"
+msgstr "الرد"
+
+msgid "traitée par"
+msgstr "تعالجها"
+
+msgid "virement à une compagnie"
+msgstr "تحويل إلى شركة"
+
+msgid "virements aux compagnies"
+msgstr "التحويلات إلى الشركات"
+
+msgid "À reverser"
+msgstr "واجب التحويل"
+
+msgid "Établir les relevés"
+msgstr "إعداد الكشوف"
+
+msgid "Établir les relevés de reversement"
+msgstr "إعداد كشوف التحويل"
+
+msgid "à reverser"
+msgstr "الواجب تحويله"
+
+msgid "à reverser (MRU)"
+msgstr "الواجب تحويله (أوقية)"
+
+msgid "échéance"
+msgstr "الأجل"
+
+msgid "émis le"
+msgstr "صدر في"
+
+msgid "émis par"
+msgstr "أصدره"

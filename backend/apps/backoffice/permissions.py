@@ -7,7 +7,8 @@ touche ni aux groupes ni aux permissions, et ne peut pas se donner plus de droit
 from django.contrib.auth.models import Group, Permission
 
 STAFF_GROUP = "Équipe Sanad"
-BUSINESS_APPS = ("accounts", "companies", "catalog", "policies", "payments", "attestations", "notifications")
+BUSINESS_APPS = ("accounts", "companies", "catalog", "policies", "payments", "attestations", "notifications",
+                 "settlements", "complaints")
 READ_ONLY_APPS = ("audit",)
 
 

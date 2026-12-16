@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate "Accueil" %}</a> › {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="sn-reason">
+  <p class="sn-lead">{% translate "Archive ZIP de fichiers CSV pour la période : synthèse par compagnie et par produit, contrats acceptés, encaissements, remboursements, sinistres, réclamations et reversements aux compagnies." %}</p>
+  <p>{% translate "Aucune donnée personnelle : chaque ligne porte le numéro de contrat Sanad. Format provisoire, à adapter au format défini par les services de la Banque Centrale. Chaque export est inscrit au journal d'audit." %}</p>
+  <form method="post">{% csrf_token %}
+    <div class="sn-field">
+      <label for="id_start">{% translate "Du" %}</label>
+      <input type="date" name="start" id="id_start" value="{{ values.start }}" max="{{ max }}" required>
+    </div>
+    <div class="sn-field">
+      <label for="id_end">{% translate "Au (inclus)" %}</label>
+      <input type="date" name="end" id="id_end" value="{{ values.end }}" max="{{ max }}" required>
+    </div>
+    {% if error %}<p class="errornote" role="alert">{{ error }}</p>{% endif %}
+    <div class="submit-row">
+      <input type="submit" class="default" value="{% translate 'Télécharger le reporting' %}">
+      <a href="{% url 'admin:index' %}" class="button cancel-link">{% translate "Annuler" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

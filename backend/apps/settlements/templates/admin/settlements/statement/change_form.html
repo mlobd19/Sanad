@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block object-tools %}
+{{ block.super }}
+{% if original %}
+<section class="sn-decision{% if original.status == 'paid' %} sn-ok-panel{% endif %}" aria-label="{% translate 'Reversement' %}">
+  <div class="sn-grow">
+    <strong>
+      {% if original.status == "paid" %}{% translate "Relevé entièrement reversé à la compagnie." %}
+      {% else %}{% blocktranslate with remaining=original.remaining due=original.due_on|date:"d/m/Y" %}Reste à reverser : {{ remaining }} MRU, avant le {{ due }}.{% endblocktranslate %}{% endif %}
+    </strong>
+  </div>
+  <a class="button" href="{% url 'admin:settlements_statement_csv' original.pk %}">{% translate "Détail par contrat (CSV)" %}</a>
+  {% if original.status != "paid" and has_change_permission %}
+    <a class="button default" href="{% url 'admin:settlements_statement_remittance' original.pk %}">{% translate "Enregistrer un virement…" %}</a>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

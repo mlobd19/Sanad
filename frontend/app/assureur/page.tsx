@@ -14,18 +14,19 @@ import {
   downloadFile,
   type ClaimStatus,
   type InsurerClaim,
-  type InsurerCommissions,
+  type InsurerSettlements,
+  type StatementStatus,
   type InsurerMe,
   type InsurerPolicy,
   type Branch,
 } from "@/lib/api";
 import { destinationsLabel } from "@/lib/countries";
-import { date, formatPhone, formatPlate, money, month, num, percent } from "@/lib/format";
+import { date, formatPhone, formatPlate, money, month, num } from "@/lib/format";
 import { useI18n, type Key } from "@/lib/i18n";
 import { logout as signOut, useSpace } from "@/lib/spaces";
 import { useLoad } from "@/lib/useLoad";
 
-type Tab = "pending" | "issued" | "claims" | "commissions";
+type Tab = "pending" | "issued" | "claims" | "settlements";
 type DecisionKind = "validate" | "refuse";
 type Decision = { policy: InsurerPolicy; kind: DecisionKind };
 
@@ -33,7 +34,7 @@ const TABS: { id: Tab; label: Key }[] = [
   { id: "pending", label: "tabPending" },
   { id: "issued", label: "tabIssued" },
   { id: "claims", label: "tabClaims" },
-  { id: "commissions", label: "tabCommissions" },
+  { id: "settlements", label: "tabSettlements" },
 ];
 
 const KYC_PILL: Record<InsurerPolicy["kyc_status"], string> = {
@@ -123,7 +124,7 @@ function Portal({ me }: { me: InsurerMe }) {
   const newClaims = useLoad<InsurerClaim[]>("insurer/claims?status=submitted");
   const [closing, setClosing] = useState<InsurerClaim | null>(null);
   const [claimsVersion, setClaimsVersion] = useState(0);
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ pending: null, issued: null, claims: null, commissions: null });
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ pending: null, issued: null, claims: null, settlements: null });
 
   function logout() {
     signOut(router, "insurer_agent");
@@ -224,7 +225,7 @@ function Portal({ me }: { me: InsurerMe }) {
         {tab === "claims" && (
           <ClaimsTab key={claimsVersion} onTaken={(c) => onClaimUpdated(c, "takenToast")} onClose={setClosing} />
         )}
-        {tab === "commissions" && <CommissionsTab />}
+        {tab === "settlements" && <SettlementsTab />}
       </main>
 
       {decision && <DecisionDialog decision={decision} onClose={() => setDecision(null)} onDone={onDecided} />}
@@ -559,75 +560,87 @@ function PdfButton({ id, number }: { id: number; number: string }) {
   );
 }
 
-// --- Onglet « Commissions » --------------------------------------------------------------
+// --- Onglet « Reversements » (convention, articles 6 et 13) ------------------------------
 
-function CommissionsTab() {
+const STATEMENT_STATUS: Record<StatementStatus, { pill: string; label: Key }> = {
+  to_pay: { pill: "pill warn", label: "statementToPay" },
+  partial: { pill: "pill warn", label: "statementPartial" },
+  paid: { pill: "pill", label: "statementPaid" },
+};
+
+function SettlementsTab() {
   const { t, lang } = useI18n();
-  const [branch, setBranch] = useState<Branch | "all">("all");
-  const { data, error, reload } = useLoad<InsurerCommissions>(`insurer/commissions${branch === "all" ? "" : `?branch=${branch}`}`);
+  const { data, error, reload } = useLoad<InsurerSettlements>("insurer/settlements");
   const badge = data?.indicative ? <span className="badge-sand">{t("indicative")}</span> : null;
+  const pending = data?.pending;
 
   return (
     <>
-      <SectionHead title={t("tabCommissions")} reload={reload}>
-        <BranchChips value={branch} onChange={setBranch} />
-      </SectionHead>
+      <SectionHead title={t("tabSettlements")} reload={reload} />
+      {data && <p className="ink2" style={{ margin: 0 }}>{t("settlementNote", { days: num(data.remittance_days, lang) })}</p>}
       {data?.indicative && (
         <div className="banner sand">
           <span className="badge-sand">{t("indicative")}</span>
           <span>{t("commissionNote")}</span>
         </div>
       )}
-      {data && data.months.length > 0 && (
-        <div className="month-cards">
-          {data.months.map((m) => (
-            <section key={m.period} className="card" aria-label={month(m.period, lang)}>
-              <div className="between">
-                <strong style={{ textTransform: "capitalize" }}>{month(m.period, lang)}</strong>
-                {badge}
-              </div>
-              <span className="big num">{money(m.amount, lang)}</span>
+      {pending && (
+        <section className="card" aria-label={t("nextStatement")}>
+          <div className="between">
+            <strong>{t("nextStatement")}</strong>
+            {badge}
+          </div>
+          {pending.contracts === 0 && pending.refund_count === 0 ? (
+            <span className="ink2 small">{t("nextStatementEmpty")}</span>
+          ) : (
+            <>
+              <span className="big num">{money(pending.net, lang)}</span>
               <span className="ink2 small">
-                {t("policiesCount", { count: m.policies })} · {t("premiumsTotal", { amount: money(m.premiums, lang) })}
+                {t("contractsCount", { count: pending.contracts })} · {t("premiumsTotal", { amount: money(pending.premiums, lang) })}
+                {" · "}{t("commissionTotal", { amount: money(pending.commission, lang) })}
+                {pending.refunds > 0 && <> · {t("refundsTotal", { amount: money(pending.refunds, lang) })}</>}
               </span>
-              <span className="small" style={{ fontWeight: 600 }}>
-                {t("paidAmount", { amount: money(m.paid, lang) })} · {t("dueAmount", { amount: money(m.due, lang) })}
-              </span>
-            </section>
-          ))}
-        </div>
+            </>
+          )}
+        </section>
       )}
-      {data && data.items.length > 0 && <h2 style={{ fontSize: 18 }}>{t("commissionDetail")}</h2>}
-      <Loadable data={data?.items ?? null} error={error} reload={reload} empty={t("noCommissions")}>
+
+      <h2 style={{ fontSize: 18 }}>{t("statementsTitle")}</h2>
+      <Loadable data={data?.statements ?? null} error={error} reload={reload} empty={t("noStatements")}>
         {(rows) => (
           <table className="ptable">
             <thead>
               <tr>
-                <th scope="col">{t("colPolicy")}</th>
-                <th scope="col">{t("formula")}</th>
-                <th scope="col">{t("colPremium")}</th>
-                <th scope="col">{t("colRate")}</th>
+                <th scope="col">{t("colStatement")}</th>
+                <th scope="col">{t("colContracts")}</th>
+                <th scope="col">{t("colPremiums")}</th>
                 <th scope="col">{t("colCommission")}</th>
-                <th scope="col">{t("colMonth")}</th>
+                <th scope="col">{t("colRefunds")}</th>
+                <th scope="col">{t("colNet")}</th>
+                <th scope="col">{t("colRemitted")}</th>
+                <th scope="col">{t("colDue")}</th>
                 <th scope="col">{t("colStatus")}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((c) => (
-                <tr key={c.id}>
-                  <td data-label={t("colPolicy")}>
-                    <bdi className="plate" dir="ltr">{coverLabel(c, lang)}</bdi>
-                    <span className="sub">{t("policyNo", { id: num(c.policy_id, lang) })}</span>
+              {rows.map((s) => (
+                <tr key={s.id}>
+                  <td data-label={t("colStatement")}>
+                    <bdi dir="ltr"><strong>{s.number}</strong></bdi>
+                    <span className="sub">{t("periodRange", { start: date(s.period_start, lang), end: date(s.period_end, lang) })}</span>
+                    <CsvButton id={s.id} number={s.number} />
                   </td>
-                  <td data-label={t("formula")}>{c.product}</td>
-                  <td data-label={t("colPremium")} className="num">{money(c.premium, lang)}</td>
-                  <td data-label={t("colRate")} className="num">{percent(c.rate, lang)}</td>
+                  <td data-label={t("colContracts")} className="num">{num(s.contracts, lang)}</td>
+                  <td data-label={t("colPremiums")} className="num">{money(s.premiums, lang)}</td>
                   <td data-label={t("colCommission")}>
-                    <Premium amount={c.amount} indicative={Boolean(data?.indicative)} />
+                    <Premium amount={s.commission - s.refund_commission} indicative={Boolean(data?.indicative)} />
                   </td>
-                  <td data-label={t("colMonth")} style={{ textTransform: "capitalize" }}>{month(c.period, lang)}</td>
+                  <td data-label={t("colRefunds")} className="num">{money(s.refunds, lang)}</td>
+                  <td data-label={t("colNet")} className="num"><strong>{money(s.net, lang)}</strong></td>
+                  <td data-label={t("colRemitted")} className="num">{money(s.remitted, lang)}</td>
+                  <td data-label={t("colDue")}>{date(s.due_on, lang)}</td>
                   <td data-label={t("colStatus")}>
-                    <span className={c.is_paid ? "pill" : "pill warn"}>{t(c.is_paid ? "commissionPaid" : "commissionDue")}</span>
+                    <span className={STATEMENT_STATUS[s.status].pill}>{t(STATEMENT_STATUS[s.status].label)}</span>
                   </td>
                 </tr>
               ))}
@@ -635,6 +648,64 @@ function CommissionsTab() {
           </table>
         )}
       </Loadable>
+
+      {data && data.months.length > 0 && (
+        <>
+          <h2 style={{ fontSize: 18 }}>{t("monthlyTitle")}</h2>
+          <div className="month-cards">
+            {data.months.map((m) => (
+              <section key={m.period} className="card" aria-label={month(m.period, lang)}>
+                <div className="between">
+                  <strong style={{ textTransform: "capitalize" }}>{month(m.period, lang)}</strong>
+                  {badge}
+                </div>
+                <span className="big num">{money(m.net, lang)}</span>
+                <span className="ink2 small">
+                  {t("contractsCount", { count: m.contracts })} · {t("premiumsTotal", { amount: money(m.premiums, lang) })}
+                  {" · "}{t("commissionTotal", { amount: money(m.commission, lang) })}
+                  {m.refunds > 0 && <> · {t("refundsTotal", { amount: money(m.refunds, lang) })}</>}
+                </span>
+                <span className="small" style={{ fontWeight: 600 }}>{t("receivedTotal", { amount: money(m.remitted, lang) })}</span>
+                <span className="ink2 small">
+                  {t("claimsCount", { count: m.claims })} · {t("complaintsCount", { count: m.complaints })}
+                </span>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function CsvButton({ id, number }: { id: number; number: string }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function download() {
+    setBusy(true);
+    setError("");
+    try {
+      await downloadFile(`insurer/statements/${id}/csv`, `releve-${number}.csv`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("error"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="btn outline"
+        style={{ display: "flex", minHeight: 36, padding: "0 12px", fontSize: 13, marginTop: 6 }}
+        onClick={download}
+        disabled={busy}
+        aria-label={t("statementCsvOf", { number })}
+      >
+        {busy ? <span className="spinner sm" /> : t("statementCsv")}
+      </button>
+      {error && <span className="error small" role="alert" style={{ display: "block" }}>{error}</span>}
     </>
   );
 }

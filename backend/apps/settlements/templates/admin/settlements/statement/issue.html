@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate "Accueil" %}</a> › <a href="{% url 'admin:settlements_statement_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="sn-reason">
+  <p class="sn-lead">{% translate "Un relevé par compagnie, avec les contrats acceptés et les remboursements pas encore relevés jusqu'à la date d'arrêt incluse. Échéance du reversement : 7 jours après cette date." %}</p>
+  <p>{% blocktranslate with n=pending.contracts net=pending_net %}Pas encore sur un relevé : contrats acceptés {{ n }} · à reverser {{ net }}{% endblocktranslate %}</p>
+  <form method="post">{% csrf_token %}
+    <div class="sn-field">
+      <label for="id_cutoff">{% translate "Arrêté au (inclus)" %}</label>
+      <input type="date" name="cutoff" id="id_cutoff" value="{{ cutoff }}" max="{{ max }}" required{% if error %} aria-invalid="true" aria-describedby="sn-cutoff-error"{% endif %}>
+      {% if error %}<p class="errornote" id="sn-cutoff-error">{{ error }}</p>{% endif %}
+    </div>
+    <div class="submit-row">
+      <input type="submit" class="default" value="{% translate 'Établir les relevés' %}">
+      <a href="{% url 'admin:settlements_statement_changelist' %}" class="button cancel-link">{% translate "Annuler" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

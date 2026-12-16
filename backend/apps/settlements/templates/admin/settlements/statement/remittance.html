@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate "Accueil" %}</a> › <a href="{% url 'admin:settlements_statement_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › <a href="{% url 'admin:settlements_statement_change' statement.pk %}">{{ statement }}</a> › {% translate "Virement" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="sn-reason">
+  <p class="sn-lead">{% blocktranslate with insurer=statement.insurer.name %}Virement fait à {{ insurer }} depuis le compte des fonds des assurés. Reste à reverser : {{ remaining }}.{% endblocktranslate %}</p>
+  <form method="post">{% csrf_token %}
+    <div class="sn-field">
+      <label for="id_amount">{% translate "Montant (MRU)" %}</label>
+      <input type="number" name="amount" id="id_amount" value="{{ form.amount }}" min="1" max="{{ statement.remaining }}" required>
+    </div>
+    <div class="sn-field">
+      <label for="id_paid_on">{% translate "Date du virement" %}</label>
+      <input type="date" name="paid_on" id="id_paid_on" value="{{ form.paid_on }}" max="{{ max }}" required>
+    </div>
+    <div class="sn-field">
+      <label for="id_reference">{% translate "Référence du virement" %}</label>
+      <input type="text" name="reference" id="id_reference" value="{{ form.reference }}" maxlength="80" required>
+    </div>
+    <div class="sn-field">
+      <label for="id_note">{% translate "Note (facultative)" %}</label>
+      <input type="text" name="note" id="id_note" value="{{ form.note }}" maxlength="255">
+    </div>
+    {% if error %}<p class="errornote" role="alert">{{ error }}</p>{% endif %}
+    <div class="submit-row">
+      <input type="submit" class="default" value="{% translate 'Enregistrer le virement' %}">
+      <a href="{% url 'admin:settlements_statement_change' statement.pk %}" class="button cancel-link">{% translate "Annuler" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

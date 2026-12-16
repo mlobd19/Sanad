@@ -25,8 +25,9 @@ SECTIONS = [
     ("clients", _("Clients"), ["accounts.User", "accounts.IdentitySelfie"]),
     ("companies", _("Entreprises"), ["companies.Company"]),
     ("contracts", _("Contrats"), ["policies.Policy", "policies.Order", "attestations.Attestation", "policies.Claim",
-                                  "policies.InsuredAsset"]),
-    ("money", _("Paiements"), ["payments.Payment", "payments.Refund", "policies.Commission"]),
+                                  "complaints.Complaint", "policies.InsuredAsset"]),
+    ("money", _("Paiements"), ["payments.Payment", "payments.Refund", "settlements.Statement", "policies.Commission",
+                               "settlements.SettlementLine"]),
     ("catalog", _("Catalogue"), ["catalog.Insurer", "catalog.Product"]),
     ("technical", _("Technique"), ["audit.AuditEvent", "notifications.NotificationFailure", "payments.CallbackLog",
                                    "policies.Quote", "auth.Group", "accounts.AuthToken"]),
@@ -79,6 +80,7 @@ class SanadAdminSite(admin.AdminSite):
         return [
             path("login/totp/", self.login_totp, name="login_totp"),
             path("login/code/", self.login_code, name="login_code"),
+            path("reporting/bcm/", self.admin_view(self.bcm_report), name="reporting_bcm"),
             *super().get_urls(),
         ]
 
@@ -192,6 +194,47 @@ class SanadAdminSite(admin.AdminSite):
             "phone": mask_phone(user.phone), "error": error, "notice": notice,
         })
 
+    def bcm_report(self, request):
+        """Reporting à la Banque Centrale : archive ZIP (contrats, primes, sinistres, réclamations) d'une période."""
+        from datetime import date
+
+        from django.core.exceptions import PermissionDenied
+        from django.http import HttpResponse
+
+        from apps.audit.models import record
+
+        from . import reporting
+
+        if not (request.user.is_superuser or request.user.has_perm("policies.view_policy")):
+            raise PermissionDenied
+        today = timezone.localdate()
+        first = today.replace(day=1)
+        last_month_end = first - timedelta(days=1)
+        values = {"start": request.POST.get("start") or last_month_end.replace(day=1).isoformat(),
+                  "end": request.POST.get("end") or last_month_end.isoformat()}
+        error = ""
+        if request.method == "POST":
+            try:
+                start, end = date.fromisoformat(values["start"]), date.fromisoformat(values["end"])
+            except ValueError:
+                error = gettext("Date invalide.")
+            else:
+                if start > end:
+                    error = gettext("La date de début doit précéder la date de fin.")
+                elif end >= today:
+                    error = gettext("La période doit être terminée (au plus tard hier).")
+                else:
+                    record("reporting.bcm_exported", request.user, actor=request.user, start=start.isoformat(),
+                           end=end.isoformat())
+                    response = HttpResponse(reporting.bcm_zip(start, end), content_type="application/zip")
+                    response["Content-Disposition"] = f'attachment; filename="{reporting.filename(start, end)}"'
+                    return response
+        request.current_app = self.name
+        return TemplateResponse(request, "admin/sanad_reporting_bcm.html", {
+            **self.each_context(request), "title": gettext("Reporting à la Banque Centrale"), "subtitle": None,
+            "values": values, "max": (today - timedelta(days=1)).isoformat(), "error": error,
+        })
+
     def get_app_list(self, request, app_label=None):
         apps = super().get_app_list(request, app_label)
         if app_label:  # page d'une app Django : on garde le comportement standard
@@ -226,14 +269,19 @@ class SanadAdminSite(admin.AdminSite):
     def _todo(self) -> list[dict]:
         from apps.accounts.models import IdentitySelfie
         from apps.companies.models import Company
+        from apps.complaints.models import Complaint
         from apps.payments.models import Refund
         from apps.policies.models import Claim, Policy
+        from apps.settlements.models import Statement
+        from apps.settlements.services import overdue_statements
 
         selfies = IdentitySelfie.objects.filter(status=IdentitySelfie.Status.PENDING)
         pending = Company.objects.filter(status=Company.Status.PENDING).annotate(
             kinds=Count("documents__kind", distinct=True))
         ready = pending.filter(kinds__gte=2).count()
         waiting_docs = pending.filter(kinds__lt=2).count()
+        open_complaints = Complaint.objects.filter(status=Complaint.Status.OPEN)
+        late_complaints = sum(1 for c in open_complaints.only("received_on") if c.due_on < timezone.localdate())
         paid = Policy.objects.filter(status=Policy.Status.PAID)
         late = paid.filter(updated_at__lt=timezone.now() - timedelta(hours=24)).count()
         return [
@@ -254,6 +302,16 @@ class SanadAdminSite(admin.AdminSite):
             {"count": Claim.objects.filter(status=Claim.Status.SUBMITTED).count(), "label": _("Sinistres déclarés"),
              "hint": _("À transmettre à l'assureur"),
              "url": self._url("policies_claim_changelist", "status__exact=submitted"), "tone": "warn"},
+            {"count": Statement.objects.exclude(status=Statement.Status.PAID).count(),
+             "label": _("Relevés à reverser aux compagnies"),
+             "hint": _("Prime moins commission, sous 7 jours (convention, article 6)"),
+             "extra": _("%(n)s en retard") % {"n": overdue} if (overdue := overdue_statements().count()) else "",
+             "url": self._url("settlements_statement_changelist"), "tone": "bad" if overdue else "warn"},
+            {"count": open_complaints.count(), "label": _("Réclamations sans réponse"),
+             "hint": _("Réponse sous 15 jours (convention, annexe 2)"),
+             "extra": _("%(n)s en retard") % {"n": late_complaints} if late_complaints else "",
+             "url": self._url("complaints_complaint_changelist", "status__exact=open"),
+             "tone": "bad" if late_complaints else "warn"},
         ]
 
     def _today(self) -> list[dict]:

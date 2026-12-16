@@ -1,4 +1,4 @@
-"""Portail assureur : isolation entre compagnies, polices émises, commissions."""
+"""Portail assureur : isolation entre compagnies, polices émises, reversements."""
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.payments.models import Payment
 from apps.policies.models import Commission, Policy
+from apps.settlements.models import SettlementLine
 
 from .conftest import buy, simulate_callback
 
@@ -37,7 +38,7 @@ def paid_policy(customer_client, insurer: str, plate: str, product_code="tiers-e
     return policy
 
 
-def expected_commission(premium: int, rate: str = "0.15") -> int:
+def expected_commission(premium: int, rate: str = "0.10") -> int:
     return int((Decimal(premium) * Decimal(rate)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
@@ -81,11 +82,12 @@ def test_agent_does_not_see_other_insurers_issued_or_refused_policies(customer_c
 
     assert mar_agent.get(ISSUED).data == []
     assert mar_agent.get("/api/insurer/policies?status=refused").data == []
-    assert mar_agent.get("/api/insurer/commissions").data["items"] == []
+    settlements = mar_agent.get("/api/insurer/settlements").data
+    assert settlements["pending"]["contracts"] == 0 and settlements["statements"] == []
 
 
 def test_insurer_portal_is_reserved_to_agents(customer_client):
-    for path in ("/api/insurer/me", "/api/insurer/policies", "/api/insurer/commissions"):
+    for path in ("/api/insurer/me", "/api/insurer/policies", "/api/insurer/settlements"):
         assert customer_client.get(path).status_code == 403, path
     assert APIClient().get("/api/insurer/me").status_code in (401, 403)
 
@@ -126,31 +128,28 @@ def test_unknown_status_filter_is_rejected(mar_agent):
     assert mar_agent.get("/api/insurer/policies?status=active,nimporte").status_code == 400
 
 
-# --- Commissions -------------------------------------------------------------------
+# --- Reversements : suivi mensuel (convention, article 13) ------------------------------
 
 
-def test_commissions_by_month_are_indicative(customer_client, mar_agent):
+def test_monthly_follow_up_is_indicative(customer_client, mar_agent):
     first = paid_policy(customer_client, "mar", "9191AA00")
     second = paid_policy(customer_client, "mar", "9292AA00", product_code="rc")
     for p in (first, second):
         mar_agent.post(f"/api/insurer/policies/{p['id']}/validate")
-    older = Commission.objects.get(policy_id=second["id"])
-    older.period, older.is_paid = "2026-01", True
-    older.save()
+    SettlementLine.objects.filter(policy_id=second["id"]).update(booked_on="2026-01-15")
 
-    data = mar_agent.get("/api/insurer/commissions").data
+    data = mar_agent.get("/api/insurer/settlements").data
 
-    assert data["indicative"] is True
+    assert data["indicative"] is True and data["remittance_days"] == 7
     current = Commission.objects.get(policy_id=first["id"])
+    older = Commission.objects.get(policy_id=second["id"])
     assert current.amount == expected_commission(first["premium"])
-    assert data["months"] == [
-        {"period": current.period, "policies": 1, "premiums": first["premium"],
-         "amount": current.amount, "paid": 0, "due": current.amount},
-        {"period": "2026-01", "policies": 1, "premiums": second["premium"],
-         "amount": older.amount, "paid": older.amount, "due": 0},
-    ]
-    assert [i["policy_id"] for i in data["items"]] == [first["id"], second["id"]]
-    assert data["items"][0]["plate"] == "9191AA00"
+    assert data["months"][0] == {
+        "period": current.period, "contracts": 1, "premiums": first["premium"], "commission": current.amount,
+        "refunds": 0, "net": first["premium"] - current.amount, "remitted": 0, "claims": 0, "complaints": 0}
+    assert data["months"][-1]["period"] == "2026-01" and data["months"][-1]["commission"] == older.amount
+    assert data["pending"]["contracts"] == 2
+    assert data["pending"]["net"] == first["premium"] + second["premium"] - current.amount - older.amount
 
 
 def test_insurer_me_returns_agents_company(mar_agent):

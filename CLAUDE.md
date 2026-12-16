@@ -96,7 +96,7 @@ compile_translations` ; sinon le test des traductions échoue.
     `Product.clean`), assistance 24 h/24 (`Insurer.assistance_phone`), facteurs `trip_days` et `age`
     (`Product.travel_premiums`) ; commandes `seed_demo` et `import_logos`
   - `policies` : véhicules, devis, polices (cycle de vie dans `services.py`),
-    sinistres, commissions, portail assureur (API `/api/insurer/*`, toujours
+    sinistres, commissions (taux de la compagnie, démo 10 %), portail assureur (API `/api/insurer/*`, toujours
     filtrée sur la compagnie de l'agent via `services.insurer_*`, filtre `?branch=auto|travel`).
     **Voyage** : un voyage est un bien assuré de type `trip` (`Trip` : destinations ISO,
     départ, retour ; `Traveler` : NNI, nom, passeport, naissance, `verified` / `declared`) ;
@@ -117,12 +117,29 @@ compile_translations` ; sinon le test des traductions échoue.
   - `notifications` : SMS (et e-mail) derrière une interface, modèles FR + AR.
     **Tous les messages aux clients partent par SMS**, jamais par WhatsApp
     (attestation, refus, sinistres, rappels de renouvellement).
+  - `settlements` : **reversement des primes aux compagnies** (convention, articles 6, 7 et 13 ; Sanad
+    encaisse, retient sa commission, reverse le solde). `SettlementLine` : une ligne à l'acceptation
+    (`record_acceptance`, appelé par `policies.services._activate`) et une ligne négative au remboursement d'un
+    contrat **déjà accepté** (`record_refund`, appelé par `payments.services._refund` ; commission réduite dans
+    la même proportion) ; un contrat refusé n'a aucune ligne. `Statement` (relevé `RV-AAAA-NNNNNN`) : lignes pas
+    encore relevées d'une compagnie jusqu'à une date d'arrêt (au plus tard hier), totaux figés, échéance arrêté +
+    `REMITTANCE_DAYS` (7) ; solde ≤ 0 → reporté. `Remittance` : virements faits (plusieurs possibles, jamais plus
+    que le solde). Back-office : « Établir les relevés », « Enregistrer un virement… », CSV ; commande
+    `issue_statements`. Portail : `/api/insurer/settlements`, `/api/insurer/statements/<id>[/csv]`
+  - `complaints` : **registre des réclamations** (article 9, annexe 2), saisi par l'équipe au back-office
+    (`REC-AAAA-NNNNNN`) ; partie qui répond déduite de l'objet (souscription, paiement, autre → Sanad ;
+    garanties, sinistre → compagnie) ; réponse sous `COMPLAINT_ANSWER_DAYS` (15), texte obligatoire ; jamais
+    supprimée. Pas encore de dépôt par le client ni de réponse dans le portail assureur
   - `audit` : journal append-only (`record(...)` pour toute action sensible)
   - `backoffice` : site d'administration de Sanad (`site.py` : tableau de bord
     « À traiter », menu par métier), thème, gabarits, actions avec motif
     (`actions.reason_page`), pastilles (`ui.py`). Textes en `_()` (français) et
     traduction arabe dans `locale/ar/LC_MESSAGES/django.po`, compilée par
-    `python manage.py compile_translations` (pas besoin de gettext)
+    `python manage.py compile_translations` (pas besoin de gettext).
+    **Reporting BCM** (`reporting.py`, page `/admin/reporting/bcm/`, commande `export_bcm`) : ZIP de CSV d'une
+    période terminée (synthèse, contrats, encaissements, remboursements, sinistres, réclamations, reversements),
+    **sans donnée personnelle** (numéro de contrat Sanad seulement), journalisé ; format provisoire en attendant
+    celui de la BCM. CSV : `exports.csv_text` (« ; », marque UTF-8, formules neutralisées)
 - `frontend/` : Next.js 16 (App Router), TypeScript, CSS maison
   (`app/globals.css`, pas de Tailwind). Mobile d'abord, max 480 px.
   - Textes : **toujours** dans `lib/i18n.tsx`, en **français ET arabe**
@@ -232,7 +249,8 @@ compile_translations` ; sinon le test des traductions échoue.
     sous le champ, traduit (`field*` dans `lib/i18n.tsx`). Garder les attributs
     HTML (`required`, `type="email"`, `minLength`, `min`/`max`) dans un `.field`.
   - Portail assureur : `/assureur` (web, bureau d'abord, styles `.portal*`),
-    réservé au rôle `insurer_agent`.
+    réservé au rôle `insurer_agent`. Onglets : demandes, polices émises, sinistres, **Reversements** (prochain
+    relevé, relevés avec CSV par contrat, suivi mensuel), vus du côté de la compagnie (« À recevoir », « Reçu »).
 
 ## Configuration et production
 
@@ -365,6 +383,10 @@ compile_translations` ; sinon le test des traductions échoue.
   (développement) ») ; hors DEMO_MODE, ces noms renvoient aux vrais adaptateurs (non écrits, refusés).
   Écran de paiement : identité, puis selfie (seul le bandeau de l'étape manquante s'affiche), puis Payer.
 - Aucune donnée de compte mobile money stockée ; seules les références.
+- **Reversement** : jamais d'écriture à la main sur les lignes ni les relevés (tout passe par
+  `settlements/services.py`) ; un remboursement d'un contrat accepté va sur le relevé suivant. Ouvert : commission
+  sur la prime **hors taxes** (taxes inconnues de l'app, calcul sur la prime totale) et taux **par produit**
+  (annexe 1 ; aujourd'hui par compagnie).
 - Pièces justificatives (NIF / RC des entreprises) et selfies d'identité : stockage privé (`PRIVATE_MEDIA_ROOT`,
   `accounts/storage.py`), type vérifié sur le contenu, jamais d'URL publique ;
   ouvertes seulement au back-office, chaque consultation journalisée.
@@ -442,6 +464,8 @@ profond des en-têtes, fond blanc du QR code et des logos des compagnies.
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),
    fournisseur SMS, envoi d'emails (SMTP)
 5. Mode hors ligne (service worker)
+6. Réclamations : dépôt par le client dans l'app et réponse de la compagnie dans son portail ; reporting au
+   format défini par la BCM
 
 ### Espace entreprise : décisions du porteur (20/11/2026)
 
