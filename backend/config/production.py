@@ -89,7 +89,7 @@ def production_errors(conf: dict) -> list[str]:
             decode_seed(conf["ATTESTATION_SIGNING_KEY"])
         except ValueError as exc:
             errors.append(f"{exc} Générer : python -c \"import base64, os; print(base64.b64encode(os.urandom(32)).decode())\"")
-    if demo and len(conf.get("DEMO_PASSWORD") or "") < 12:
+    if demo and len((conf.get("DEMO_PASSWORD") or "").strip()) < 12:  # espaces des bords ignorés (seed_demo)
         errors.append("DEMO_MODE en ligne : DEMO_PASSWORD doit faire au moins 12 caractères.")
     return errors
 

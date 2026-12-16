@@ -256,6 +256,34 @@ def test_seed_sets_demo_password_only_in_demo_mode(db, settings):
     assert agent.check_password(PASSWORD)
 
 
+def test_seed_demo_password_ignores_spaces_reactivates_and_reports(db, settings):
+    """Démo en ligne : un espace ou un retour à la ligne collé avec DEMO_PASSWORD dans Render est ignoré, un
+    compte démo désactivé est réactivé, et chaque compte démo a sa ligne de contrôle au démarrage, sans le mot
+    de passe (l'offre gratuite de Render n'a pas de console : les journaux sont le seul moyen de comprendre)."""
+    from io import StringIO
+
+    settings.DEMO_MODE, settings.DEMO_PASSWORD = True, f"  {DEMO_PASSWORD}\n"
+    call_command("seed_demo", verbosity=0)
+    agent = User.objects.get(email="agent@nasr.test")
+    assert agent.check_password(DEMO_PASSWORD)
+    assert step1(APIClient(), email="agent@nasr.test", password=DEMO_PASSWORD).status_code == 200
+
+    agent.is_active = False
+    agent.set_password(PASSWORD)
+    agent.save()
+    out = StringIO()
+    call_command("seed_demo", stdout=out)
+    log = out.getvalue()
+    agent.refresh_from_db()
+    assert agent.is_active and agent.check_password(DEMO_PASSWORD)
+    assert "espaces" in log and DEMO_PASSWORD not in log
+    assert "agent@nasr.test : connexion pro possible · mot de passe remis à DEMO_PASSWORD, compte réactivé" in log
+    assert "agent@mar.test : connexion pro possible · déjà à jour" in log
+    assert "entreprise@demo.test : connexion pro possible" in log
+    assert "+22230000000 : back-office (/admin/)" in log
+    assert "IMPOSSIBLE" not in log
+
+
 def test_migration_closes_agent_sessions_only(mar_agent, customer_client):
     agent_token = Token.objects.create(user=mar_agent)
     Token.objects.create(user=User.objects.get(role=User.Role.CUSTOMER))  # ancien jeton DRF d'un particulier

@@ -82,28 +82,50 @@ OLD_DEMO_SLUGS = ["assureur-a", "assureur-b", "assureur-c", "damane", "cna", "ca
 
 
 def demo_password() -> str:
-    """Mot de passe des comptes démo : DEMO_PASSWORD, et seulement en DEMO_MODE."""
-    return settings.DEMO_PASSWORD if settings.DEMO_MODE else ""
+    """Mot de passe des comptes démo : DEMO_PASSWORD, et seulement en DEMO_MODE.
+
+    Espaces du début et de la fin retirés : un espace ou un retour à la ligne collé avec la valeur dans Render
+    donnerait un mot de passe que personne ne tape."""
+    return (settings.DEMO_PASSWORD or "").strip() if settings.DEMO_MODE else ""
 
 
-def _sync_demo_password(user) -> bool:
-    """Compte démo : mot de passe remis à DEMO_PASSWORD et blocage levé, à chaque seed_demo (chaque démarrage).
+def _sync_demo_password(user) -> str | None:
+    """Compte démo : mot de passe remis à DEMO_PASSWORD, blocage levé et compte réactivé, à chaque seed_demo
+    (chaque démarrage).
 
     DEMO_PASSWORD (Render) est la seule référence : changé dans Render, il s'applique au redémarrage suivant, et
-    un mot de passe changé sur un compte démo partagé ne verrouille plus la démo. Hors DEMO_MODE (ou sans
-    DEMO_PASSWORD) : rien ne change. Le hachage n'est refait que si le mot de passe diffère, pour ne pas fermer
-    les sessions du back-office à chaque démarrage. Renvoie True si le compte est à enregistrer."""
+    un mot de passe changé (ou un compte désactivé) sur un compte démo partagé ne verrouille plus la démo. Hors
+    DEMO_MODE (ou sans DEMO_PASSWORD) : rien ne change, renvoie None. Le hachage n'est refait que si le mot de
+    passe diffère, pour ne pas fermer les sessions du back-office à chaque démarrage. Sinon, renvoie ce qui a été
+    fait (ligne de contrôle du démarrage) ; le compte est alors à enregistrer."""
     password = demo_password()
     if not password:
-        return False
-    changed = False
+        return None
+    done = []
     if not user.has_usable_password() or not user.check_password(password):
         user.set_password(password)
-        changed = True
+        done.append("mot de passe remis à DEMO_PASSWORD")
     if user.failed_logins or user.locked_until:
         user.failed_logins, user.locked_until = 0, None
-        changed = True
-    return changed
+        done.append("blocage levé")
+    if not user.is_active:
+        user.is_active = True
+        done.append("compte réactivé")
+    return ", ".join(done) or "déjà à jour"
+
+
+def _demo_check_line(user, sync: str) -> str:
+    """Ligne de contrôle d'un compte démo, sans le mot de passe : de quoi comprendre un refus de connexion dans
+    les journaux de Render (l'offre gratuite n'a pas de console). Aucun hachage de plus : `sync` dit déjà si le
+    mot de passe est celui de DEMO_PASSWORD (calcul lent sur le petit processeur de l'offre gratuite)."""
+    who = user.email or user.phone
+    if user.role == User.Role.STAFF:
+        access = "back-office (/admin/)"
+    elif user.is_active and user.email and user.role in User.PRO_ROLES and user.has_usable_password():
+        access = "connexion pro possible"
+    else:
+        access = f"CONNEXION IMPOSSIBLE (actif : {user.is_active}, rôle : {user.role}, email : {user.email or '-'})"
+    return f"  {who} : {access} · {sync}"
 
 
 class Command(BaseCommand):
@@ -111,6 +133,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        self.checks = []  # une ligne de contrôle par compte démo (DEMO_MODE avec DEMO_PASSWORD)
         self._retire_old_demo()
         for slug, name, legal, agent_phone, offers in COMPANIES:
             insurer, _ = Insurer.objects.update_or_create(
@@ -154,6 +177,10 @@ class Command(BaseCommand):
             )
             if demo_password():
                 self.stdout.write("Mot de passe des comptes démo : la valeur de DEMO_PASSWORD.")
+                if demo_password() != settings.DEMO_PASSWORD:
+                    self.stdout.write(self.style.WARNING(
+                        "DEMO_PASSWORD commence ou finit par des espaces : ils sont ignorés."))
+                self.stdout.write("Contrôle des comptes démo :\n" + "\n".join(self.checks))
             else:
                 self.stdout.write(self.style.WARNING(
                     "DEMO_PASSWORD vide : comptes démo sans mot de passe (invitation depuis le back-office)."))
@@ -183,8 +210,10 @@ class Command(BaseCommand):
     def _demo_login(self, agent, slug):
         """Email agent@<code>.test ; mot de passe démo seulement en DEMO_MODE (voir _sync_demo_password)."""
         agent.email = agent.email or f"agent@{slug}.test"
-        _sync_demo_password(agent)
+        sync = _sync_demo_password(agent)
         agent.save()
+        if sync:
+            self.checks.append(_demo_check_line(agent, sync))
 
     def _demo_staff_and_company(self):
         """DEMO_MODE uniquement : un compte équipe (back-office) et une entreprise vérifiée, pour tout essayer.
@@ -198,8 +227,10 @@ class Command(BaseCommand):
         if staff is None:
             staff = User.objects.create_user(DEMO_STAFF_PHONE, role=User.Role.STAFF, full_name="Équipe Sanad (démo)")
         staff.role, staff.is_staff, staff.is_superuser = User.Role.STAFF, True, False
-        _sync_demo_password(staff)
+        sync = _sync_demo_password(staff)
         staff.save()
+        if sync:
+            self.checks.append(_demo_check_line(staff, sync))
         staff.groups.add(staff_group())
 
         company, _ = Company.objects.get_or_create(
@@ -217,8 +248,11 @@ class Command(BaseCommand):
         if admin.phone != DEMO_COMPANY_PHONE:  # ancien numéro hors du préfixe de démonstration
             admin.phone = DEMO_COMPANY_PHONE
             admin.save(update_fields=["phone"])
-        if _sync_demo_password(admin):
-            admin.save()
+        sync = _sync_demo_password(admin)
+        if sync:
+            if sync != "déjà à jour":
+                admin.save()
+            self.checks.append(_demo_check_line(admin, sync))
         Membership.objects.get_or_create(user=admin, defaults={"company": company, "role": Membership.Role.ADMIN})
 
     def _retire_old_demo(self):

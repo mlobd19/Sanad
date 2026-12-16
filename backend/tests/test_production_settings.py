@@ -169,7 +169,7 @@ def test_accepts_signing_key_generated_by_the_host():
         assert production_errors(good_conf(ATTESTATION_SIGNING_KEY=key)) == [], key
 
 
-@pytest.mark.parametrize("password", ["", "court"])
+@pytest.mark.parametrize("password", ["", "court", "  court-11car \n"])  # espaces des bords non comptés
 def test_refuses_demo_mode_without_strong_demo_password(password):
     assert refused(good_conf(DEMO_PASSWORD=password), "DEMO_PASSWORD")
 
