@@ -189,6 +189,12 @@ export default function ProfilePage() {
         <ThemeChoicePicker />
       </section>
 
+      <section className="card" aria-labelledby="complaints-title">
+        <h2 id="complaints-title" className="eyebrow">{t("complaintsSection")}</h2>
+        <p className="small ink2" style={{ margin: 0 }}>{t("complaintsHint")}</p>
+        <Link href="/reclamations" className="btn outline block">{t("complaintsTitle")}</Link>
+      </section>
+
       <section className="card" aria-labelledby="pin-title">
         <h2 id="pin-title" className="eyebrow">{t("pinSectionTitle")}</h2>
         <p className="small ink2" style={{ margin: 0 }}>{t("pinSectionHint")}</p>

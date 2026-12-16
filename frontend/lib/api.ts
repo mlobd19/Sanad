@@ -260,6 +260,27 @@ export type Policy = {
   assistance_phone: string;
 };
 
+export type ComplaintCategory = "subscription" | "payment" | "coverage" | "claim" | "other";
+
+/** Réclamation du client (convention, article 9) : Sanad répond sur la souscription et le paiement, la
+ *  compagnie sur les garanties et les sinistres, sous 15 jours. */
+export type Complaint = {
+  id: number;
+  reference: string;
+  received_on: string;
+  category: ComplaintCategory;
+  party: "sanad" | "insurer";
+  insurer: string | null;
+  policy_id: number | null;
+  policy_reference: string | null;
+  policy_branch: Branch | null;
+  summary: string;
+  status: "open" | "answered";
+  answer: string;
+  answered_on: string | null;
+  due_on: string;
+};
+
 export type Provider = { code: string; label: string };
 
 /** `simulator` : confirmation par l'app, « demo » (opérateur de démonstration, DEMO_MODE) ou « dev » (simulateur

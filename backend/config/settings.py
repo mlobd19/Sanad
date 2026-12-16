@@ -197,6 +197,8 @@ REST_FRAMEWORK = {
         # Codes PIN des particuliers (déverrouillage, choix, changement), par compte. 3 codes faux de suite
         # ferment de toute façon la connexion de l'appareil (accounts/pin.py).
         "pin": env("PIN_THROTTLE_RATE", "30/hour"),
+        # Réclamations déposées dans l'app, par compte.
+        "complaint": env("COMPLAINT_THROTTLE_RATE", "10/day"),
     },
 }
 

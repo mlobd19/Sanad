@@ -42,6 +42,11 @@ const SCREENS: { pattern: RegExp; params: string[]; screen: Screen }[] = [
   { pattern: /^\/profil$/, params: [], screen: { id: "profile", depth: 0, tab: true, title: "profileTitle" } },
   { pattern: /^\/profil\/code$/, params: [],
     screen: { id: "pinChange", depth: 1, title: "pinChangeTitle", back: () => "/profil" } },
+  { pattern: /^\/reclamations$/, params: [],
+    screen: { id: "complaints", depth: 1, title: "complaintsTitle", back: () => "/profil" } },
+  // Niveau 5 : on y arrive du profil (par la liste) ou d'un contrat (niveau 4), toujours en avançant.
+  { pattern: /^\/reclamations\/nouvelle$/, params: [],
+    screen: { id: "complaintNew", depth: 5, title: "complaintNewTitle", back: () => "/reclamations" } },
   { pattern: /^\/vehicule$/, params: [], screen: { id: "vehicle", depth: 1, title: "vehicleTitle", back: () => "/", step: 0 } },
   { pattern: /^\/devis\/([^/]+)$/, params: ["assetId"],
     screen: { id: "quotes", depth: 2, title: "quotesTitle", back: () => "/vehicule", step: 1 } },

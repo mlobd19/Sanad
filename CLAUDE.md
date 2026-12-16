@@ -129,7 +129,11 @@ compile_translations` ; sinon le test des traductions échoue.
   - `complaints` : **registre des réclamations** (article 9, annexe 2), saisi par l'équipe au back-office
     (`REC-AAAA-NNNNNN`) ; partie qui répond déduite de l'objet (souscription, paiement, autre → Sanad ;
     garanties, sinistre → compagnie) ; réponse sous `COMPLAINT_ANSWER_DAYS` (15), texte obligatoire ; jamais
-    supprimée. Pas encore de dépôt par le client ni de réponse dans le portail assureur
+    supprimée. **Dépôt par le client dans l'app** (`services.file_by_customer`, `GET/POST /api/complaints`,
+    particuliers seulement, `COMPLAINT_THROTTLE_RATE` 10/jour) : objet, contrat facultatif (le sien, jamais un
+    brouillon ; obligatoire pour garanties et sinistre), texte de 10 à 2 000 caractères ; SMS
+    `complaint_received` (qui répond, délai), puis `complaint_answered` à la réponse du back-office (texte lu
+    dans l'app). Pas encore de réponse de la compagnie dans son portail
   - `audit` : journal append-only (`record(...)` pour toute action sensible)
   - `backoffice` : site d'administration de Sanad (`site.py` : tableau de bord
     « À traiter », menu par métier), thème, gabarits, actions avec motif
@@ -248,6 +252,9 @@ compile_translations` ; sinon le test des traductions échoue.
     remplace la bulle du navigateur (langue et style du système) par un message
     sous le champ, traduit (`field*` dans `lib/i18n.tsx`). Garder les attributs
     HTML (`required`, `type="email"`, `minLength`, `min`/`max`) dans un `.field`.
+  - **Réclamations** : `/reclamations` (liste, statut, réponse ; accès par le Profil) et
+    `/reclamations/nouvelle` (objet, contrat, texte ; `?contrat=<id>` depuis le lien « Faire une réclamation »
+    d'un contrat). Texte du client et réponse en `dir="auto"`.
   - Portail assureur : `/assureur` (web, bureau d'abord, styles `.portal*`),
     réservé au rôle `insurer_agent`. Onglets : demandes, polices émises, sinistres, **Reversements** (prochain
     relevé, relevés avec CSV par contrat, suivi mensuel), vus du côté de la compagnie (« À recevoir », « Reçu »).
@@ -464,8 +471,8 @@ profond des en-têtes, fond blanc du QR code et des logos des compagnies.
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),
    fournisseur SMS, envoi d'emails (SMTP)
 5. Mode hors ligne (service worker)
-6. Réclamations : dépôt par le client dans l'app et réponse de la compagnie dans son portail ; reporting au
-   format défini par la BCM
+6. Réclamations : dépôt depuis l'espace entreprise et réponse de la compagnie dans son portail (dépôt par
+   le particulier fait) ; reporting au format défini par la BCM
 
 ### Espace entreprise : décisions du porteur (20/11/2026)
 

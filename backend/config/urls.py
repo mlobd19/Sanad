@@ -8,6 +8,7 @@ from apps.accounts import api as accounts
 from apps.attestations import api as attestations
 from apps.catalog import views as catalog
 from apps.companies import api as companies
+from apps.complaints import api as complaints
 from apps.payments import api as payments
 from apps.policies import api as policies
 from apps.settlements import api as settlements
@@ -49,6 +50,7 @@ api = [
     path("policies", policies.PolicyListView.as_view()),
     path("policies/<int:policy_id>", policies.PolicyDetailView.as_view()),
     path("policies/<int:policy_id>/claims", policies.ClaimView.as_view()),
+    path("complaints", complaints.ComplaintListView.as_view()),
     # Paiements
     path("payments/providers", payments.ProviderListView.as_view()),
     path("policies/<int:policy_id>/pay", payments.PayPolicyView.as_view()),

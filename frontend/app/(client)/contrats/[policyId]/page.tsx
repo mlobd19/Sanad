@@ -148,6 +148,12 @@ export default function ContractPage() {
           )
         )}
         {policy && (policy.status === "active" || policy.status === "expired") && <ClaimsSection policy={policy} />}
+        {/* Réclamation sur ce contrat (souscription, paiement, garanties, sinistre) : contrat prérempli. */}
+        {policy && policy.status !== "draft" && (
+          <Link className="btn link" href={`/reclamations/nouvelle?contrat=${policy.id}`} style={{ alignSelf: "center" }}>
+            {t("complaintNew")}
+          </Link>
+        )}
       </main>
     </>
   );

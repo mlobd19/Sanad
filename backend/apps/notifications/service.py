@@ -77,6 +77,15 @@ TEMPLATES = {
         "fr": "Votre sinistre {number} est clos. Message de {insurer} : {note}",
         "ar": "تم إغلاق الحادث {number}. رسالة من {insurer}: {note}",
     },
+    # Réclamations (convention, article 9) : accusé de réception, puis réponse à lire dans l'app.
+    "complaint_received": {
+        "fr": "Réclamation {reference} reçue. {who} vous répond sous {days} jours, dans l'app {platform}.",
+        "ar": "تم استلام الشكوى {reference}. سيرد عليك {who_ar} خلال {days} يوما في تطبيق {platform}.",
+    },
+    "complaint_answered": {
+        "fr": "Réponse à votre réclamation {reference} : lisez-la dans l'app {platform} (Profil, Mes réclamations).",
+        "ar": "تم الرد على شكواك {reference}: اطلع عليه في تطبيق {platform} (الملف الشخصي، شكاواي).",
+    },
     # E-mails (comptes professionnels)
     "password_invite": {
         "fr": (
