@@ -29,6 +29,7 @@ def good_conf(**overrides) -> dict:
         "DEMO_PASSWORD": "Mot-de-passe-demo-2026",
         "DEMO_OTP_CODE": "482915",
         "DEMO_PHONE_PREFIX": "2000",
+        "ATTESTATION_VERIFY_BASE_URL": "https://sanad-web.onrender.com/v/",
     }
     conf.update(overrides)
     return conf
@@ -40,6 +41,34 @@ def refused(conf: dict, fragment: str) -> bool:
 
 def test_good_configuration_starts():
     assert production_errors(good_conf()) == []
+
+
+# --- Adresse du QR code des attestations --------------------------------------------------------
+
+@pytest.mark.parametrize("url, fragment", [
+    ("", "adresse complète"),
+    ("sanad-web.onrender.com/v/", "adresse complète"),
+    ("https://sanad-web.onrender.com", "se terminer par /v/"),  # le jeton collé au nom du site (QR illisible)
+    ("https://sanad-web.onrender.com/", "se terminer par /v/"),
+    ("https://sanad-web.onrender.com/v", "se terminer par /v/"),
+    ("https://sanad-web.onrender.com/v/?x=1", "se terminer par /v/"),
+    ("http://sanad-web.onrender.com/v/", "https://"),
+])
+def test_refuses_a_verify_url_that_breaks_the_qr_code(url, fragment):
+    assert refused(good_conf(ATTESTATION_VERIFY_BASE_URL=url), fragment)
+
+
+def test_local_demo_may_use_http_on_localhost_but_production_may_not():
+    local = "http://localhost:3000/v/"  # docker-compose.demo.yml
+    assert production_errors(good_conf(ATTESTATION_VERIFY_BASE_URL=local)) == []
+    assert refused(good_conf(ATTESTATION_VERIFY_BASE_URL=local, DEMO_MODE=False), "https://")
+
+
+def test_qr_code_of_an_attestation_opens_the_public_check(settings):
+    from apps.attestations.models import Attestation
+
+    settings.ATTESTATION_VERIFY_BASE_URL = "https://sanad-web.onrender.com/v/"
+    assert Attestation(token="eyJhIjoxfQ.sig").verify_url == "https://sanad-web.onrender.com/v/eyJhIjoxfQ.sig"
 
 
 # --- Clé secrète -----------------------------------------------------------------------------

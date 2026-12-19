@@ -264,7 +264,7 @@ compile_translations` ; sinon le test des traductions échoue.
 - **DEBUG faux par défaut** : le `.env` local porte `DJANGO_DEBUG=1`. Hors DEBUG,
   `config/production.py` refuse de démarrer (clé secrète, PostgreSQL, SMS et
   e-mails réels, paiement opérationnel avec secret, clé de signature,
-  application d'authentification du back-office…). Toute nouvelle variable indispensable y ajoute sa règle et
+  application d'authentification du back-office, `ATTESTATION_VERIFY_BASE_URL` en https et finie par `/v/`…). Toute nouvelle variable indispensable y ajoute sa règle et
   son test (`tests/test_production_settings.py`).
 - **DEMO_MODE** (distinct de DEBUG) : simulateurs, comptes démo, `reset_demo`.
   Ne lève aucune autre protection. **Démo en ligne** (DEMO_MODE sans DEBUG, `DEMO_PHONES_ONLY`) : envois

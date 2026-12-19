@@ -89,8 +89,31 @@ def production_errors(conf: dict) -> list[str]:
             decode_seed(conf["ATTESTATION_SIGNING_KEY"])
         except ValueError as exc:
             errors.append(f"{exc} Générer : python -c \"import base64, os; print(base64.b64encode(os.urandom(32)).decode())\"")
+    errors += verify_url_errors(conf.get("ATTESTATION_VERIFY_BASE_URL") or "", demo)
     if demo and len((conf.get("DEMO_PASSWORD") or "").strip()) < 12:  # espaces des bords ignorés (seed_demo)
         errors.append("DEMO_MODE en ligne : DEMO_PASSWORD doit faire au moins 12 caractères.")
+    return errors
+
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+
+
+def verify_url_errors(url: str, demo: bool) -> list[str]:
+    """Adresse imprimée dans le QR code des attestations : le jeton y est collé tel quel. Sans « /v/ » final, le
+    téléphone qui scanne prend tout le lien pour un nom de site (ERR_NAME_RESOLUTION_FAILED) ; sans https, le
+    contrôle passe en clair. http n'est permis que pour la démo sur l'ordinateur (localhost)."""
+    from urllib.parse import urlsplit
+
+    name = "ATTESTATION_VERIFY_BASE_URL"
+    example = "ex. https://sanad-web-xxxx.onrender.com/v/"
+    parts = urlsplit(url)
+    if not url or not parts.netloc or parts.scheme not in ("http", "https"):
+        return [f"{name} doit être l'adresse complète de la vérification publique ({example})."]
+    errors = []
+    if parts.scheme != "https" and not (demo and parts.hostname in LOCAL_HOSTS):
+        errors.append(f"{name} doit commencer par https:// ({example}).")
+    if not parts.path.endswith("/v/") or parts.query or parts.fragment:
+        errors.append(f"{name} doit se terminer par /v/ ({example}) : le jeton de l'attestation y est collé.")
     return errors
 
 

@@ -67,7 +67,7 @@ Tout est décrit dans [`render.yaml`](render.yaml) (Blueprint), à la racine du 
    | `DEMO_OTP_CODE` | sanad-api | code SMS fixe des numéros de démonstration : 6 chiffres, ni suite (123456), ni répétition (121212, 111111) |
    | `DJANGO_ALLOWED_HOSTS` | sanad-api | adresse de sanad-api **sans** `https://` (§ 3 bis) |
    | `CSRF_TRUSTED_ORIGINS` | sanad-api | adresse de sanad-web, avec `https://`, sans `/` final |
-   | `ATTESTATION_VERIFY_BASE_URL` | sanad-api | adresse de sanad-web suivie de `/v/` |
+   | `ATTESTATION_VERIFY_BASE_URL` | sanad-api | adresse de sanad-web, avec `https://`, suivie de `/v/` (sinon Django refuse de démarrer : le QR code des attestations serait illisible) |
    | `PORTAL_BASE_URL` | sanad-api | adresse de sanad-web, avec `https://`, sans `/` final |
    | `BACKEND_URL` | sanad-web | adresse de sanad-api, avec `https://`, sans `/` final |
 
