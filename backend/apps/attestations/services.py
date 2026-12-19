@@ -149,11 +149,28 @@ def check(token: str) -> dict:
     }
 
 
+QR_BORDER = 4  # marge blanche autour du code, en carrés (minimum de la norme)
+
+
+def _qr(attestation: Attestation) -> qrcode.QRCode:
+    """Un seul réglage pour l'image et la grille : contenu signé, correction d'erreur M, marge de 4 carrés."""
+    code = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=QR_BORDER)
+    code.add_data(attestation.verify_url)
+    code.make(fit=True)
+    return code
+
+
 def qr_png(attestation: Attestation) -> bytes:
-    image = qrcode.make(attestation.verify_url, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8)
+    """QR code en noir sur blanc (carte du contrat dans l'app)."""
     buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
+    _qr(attestation).make_image().save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def qr_matrix(attestation: Attestation) -> list[str]:
+    """Grille du QR code, marge comprise : une chaîne par ligne, « 1 » pour un carré foncé. L'écran de contrôle
+    la dessine lui-même (couleur --qr-ink sur blanc), sans recalculer le code."""
+    return ["".join("1" if dark else "0" for dark in row) for row in _qr(attestation).get_matrix()]
 
 
 # --- PDF ------------------------------------------------------------------------

@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from . import signing
 from .models import Attestation
-from .services import AttestationRevoked, attestation_for, attestation_pdf, check, qr_png
+from .services import QR_BORDER, AttestationRevoked, attestation_for, attestation_pdf, check, qr_matrix, qr_png
 
 
 class VerifyView(APIView):
@@ -39,6 +39,14 @@ class QrCodeView(APIView):
     def get(self, request, attestation_id):
         att = get_object_or_404(Attestation, pk=attestation_id, policy__customer=request.user)
         return HttpResponse(qr_png(att), content_type="image/png")
+
+
+class QrMatrixView(APIView):
+    """Grille du QR code pour l'écran de contrôle (même contenu signé que qr.png), pour le titulaire seulement."""
+
+    def get(self, request, attestation_id):
+        att = get_object_or_404(Attestation, pk=attestation_id, policy__customer=request.user)
+        return Response({"border": QR_BORDER, "rows": qr_matrix(att)})
 
 
 class AttestationPdfView(APIView):

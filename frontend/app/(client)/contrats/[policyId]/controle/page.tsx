@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { Icon } from "@/components/Icon";
 import { InsurerLogo } from "@/components/InsurerLogo";
+import { QrCode } from "@/components/QrCode";
 import { Link } from "@/components/NavLink";
 import { ErrorBox } from "@/components/Shell";
 import { ControlSkeleton } from "@/components/Skeletons";
@@ -18,7 +19,7 @@ export default function ControlPage() {
   const { t, lang } = useI18n();
   const { policyId } = useParams<{ policyId: string }>();
   const { user } = useSpace("customer");
-  const { policy, qr, error, valid } = usePolicyQr(policyId, !!user);
+  const { policy, grid, error, valid } = usePolicyQr(policyId, !!user, "grid");
 
   // Garde l'écran allumé pendant le contrôle, quand le navigateur le permet.
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function ControlPage() {
         <span className="plate"><bdi dir="ltr">{formatPlate(policy.plate)}</bdi></span>
       </div>
 
-      {qr ? <img className="qr" src={qr} alt="QR code" /> : <div className="qr" aria-hidden="true" />}
+      {grid ? <QrCode rows={grid} label="QR code" /> : <div className="qr qr-grid" aria-hidden="true" />}
 
       <div className="facts">
         <div><span>{t("validUntil")}</span><strong>{date(policy.ends_on, lang)}</strong></div>

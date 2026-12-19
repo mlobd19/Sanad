@@ -461,6 +461,16 @@ aplat : `--on-green`, `--on-ink`, `--on-red`, `--on-sand` (le vert devient clair
 en sombre, son texte devient foncé). Exceptions voulues : blanc sur le vert
 profond des en-têtes, fond blanc du QR code et des logos des compagnies.
 
+**QR code de l'écran de contrôle** (`/contrats/<id>/controle`) : carrés `--qr-ink` (#062F22, vert très foncé) sur
+`--qr-paper` (blanc), mêmes valeurs en clair et en sombre (déclarées une seule fois dans `globals.css`, jamais
+redéfinies par un thème), liseré de 2 px `--green` (contraste ≥ 3:1 sur les deux fonds ; `--sand` ne fait qu'environ
+2:1 sur le blanc du mode clair), coins arrondis. Jamais de QR inversé, de fond coloré ni de logo au centre. Dessiné
+par `components/QrCode.tsx` depuis la grille `GET /api/attestations/<id>/qr` (`attestations.services.qr_matrix` :
+même contenu signé et même réglage que l'image, correction d'erreur M, marge de 4 carrés). Lisibilité vérifiée par
+`tests/test_qr_readability.py` (OpenCV, détecteur Aruco, et zxing-cpp ; contenu signé figé ; densité 2 et 3, contraste −50 %, photo légèrement floue) : si
+un cas échoue avec le vert, revenir au noir. **Noir sur blanc ailleurs** : carte du contrat (`qr.png`), PDF des
+attestations (impression) et vérification publique `/v/`.
+
 ## Git
 
 - Branche `main`, dépôt `mlobd19/Sanad`.

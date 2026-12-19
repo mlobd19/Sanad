@@ -3,3 +3,7 @@ pytest==9.1.1
 pytest-django==4.14.0
 pypdf==7.1.1
 pip-audit==2.10.1
+# Lecteurs de QR code du test de lisibilité (tests/test_qr_readability.py) : paquets pip autonomes, sans
+# bibliothèque système (pyzbar demanderait libzbar sur la CI).
+opencv-python-headless==5.1.0.95
+zxing-cpp==3.2.2
