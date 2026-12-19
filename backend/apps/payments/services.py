@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.accounts import selfie
 from apps.accounts.models import normalize_phone
 from apps.audit.models import record
+from apps.notifications.service import notify
 from apps.policies.models import Order, Policy
 
 from .models import CallbackLog, Payment, Refund
@@ -28,6 +29,9 @@ def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: 
         raise PermissionDenied("Cette police n'appartient pas à ce client.")
     if policy.status != Policy.Status.DRAFT:
         raise ValidationError("Cette police n'attend pas de paiement.")
+    from apps.policies.services import check_not_backdated
+
+    check_not_backdated(policy)  # jamais d'effet rétroactif (auto : redatée à aujourd'hui ; voyage parti : refus)
     # Particuliers : identité vérifiée (registre national ou pièce validée) avant tout paiement.
     # Les commandes d'entreprise passent par initiate_order_payment (entreprise vérifiée NIF + RC).
     if customer.kyc_status != customer.KycStatus.VERIFIED:
@@ -70,6 +74,10 @@ def initiate_order_payment(member, order: Order, provider_name: str, payer_phone
     policies = list(order.policies.select_for_update())
     if not policies or any(p.status != Policy.Status.DRAFT for p in policies):
         raise ValidationError("Cette commande n'attend pas de paiement.")
+    from apps.policies.services import check_not_backdated
+
+    for policy in policies:
+        check_not_backdated(policy)
     amount = sum(p.premium for p in policies)
     _check_ceiling(amount)
     try:
@@ -123,12 +131,7 @@ def _apply(payment, data) -> str:
         record("payment.failed", payment, reason=payment.failure_reason)
         return "failed"
     if data.amount != payment.amount:
-        payment.status = Payment.Status.FAILED
-        payment.failure_reason = f"Montant reçu {data.amount} ≠ attendu {payment.amount}"
-        payment.save(update_fields=["status", "failure_reason"])
-        record("payment.amount_mismatch", payment, received=data.amount, expected=payment.amount)
-        logger.warning("Montant incohérent pour le paiement %s", payment.pk)
-        return "amount_mismatch"
+        return _amount_mismatch(payment, data.amount)
 
     payment.status = Payment.Status.SUCCEEDED
     payment.confirmed_at = timezone.now()
@@ -151,10 +154,34 @@ def _apply(payment, data) -> str:
     return "succeeded"
 
 
-def _refund(payment: Payment, note: str, actor=None, amount: int | None = None, policy=None) -> Refund:
-    """Rembourse tout le paiement, ou seulement `amount` (une ligne d'une commande)."""
+def _amount_mismatch(payment: Payment, received: int) -> str:
+    """L'opérateur a encaissé un autre montant que celui demandé : le contrat n'est pas payé et l'argent reçu est
+    rendu tout de suite (jamais gardé), le client prévenu par SMS, l'équipe par l'alerte (backoffice/monitoring.py).
+    Le paiement passe à « remboursé » : un rappel rejoué ne rembourse pas une seconde fois."""
+    payment.failure_reason = f"Montant reçu {received} ≠ attendu {payment.amount}"
+    refund = _refund(payment, note="Montant incohérent", exact=received) if received > 0 else None
+    payment.status = Payment.Status.REFUNDED if refund else Payment.Status.FAILED
+    payment.save(update_fields=["status", "failure_reason"])
+    record("payment.amount_mismatch", payment, received=received, expected=payment.amount,
+           refund_status=refund.status if refund else "")
+    logger.warning("Montant incohérent pour le paiement %s", payment.pk)
+    if refund:
+        if payment.order_id:
+            customer = payment.order.created_by
+        else:
+            customer = payment.policy.customer
+        transaction.on_commit(lambda: notify("sms", customer.phone, "payment_amount_mismatch",
+                                             {"received": received, "expected": payment.amount},
+                                             language=customer.language))
+    return "amount_mismatch"
+
+
+def _refund(payment: Payment, note: str, actor=None, amount: int | None = None, policy=None,
+            exact: int | None = None) -> Refund:
+    """Rembourse tout le paiement, ou seulement `amount` (une ligne d'une commande). `exact` : montant rendu tel
+    quel, même s'il dépasse le montant attendu (montant incohérent encaissé par l'opérateur)."""
     remaining = payment.amount - payment.refunded_amount
-    amount = remaining if amount is None else min(amount, remaining)
+    amount = exact if exact is not None else remaining if amount is None else min(amount, remaining)
     refund = Refund.objects.create(payment=payment, policy=policy, amount=amount, note=note)
     try:
         refund.external_ref = get_provider(payment.provider).refund(payment, amount)

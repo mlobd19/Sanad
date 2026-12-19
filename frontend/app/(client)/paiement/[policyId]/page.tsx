@@ -77,6 +77,7 @@ export default function PaymentPage() {
       const started = await api<PaymentStart>(`policies/${policyId}/pay`, { body: { provider, payer_phone: payer ? `+222${payer}` : "" } });
       setPayment(started);
       stopPolling();
+      poll().catch(() => undefined); // dates à jour : un brouillon dont la date d'effet est passée repart d'aujourd'hui
       timer.current = setInterval(() => poll().catch(() => undefined), 3000);
     } catch (err) {
       if (err instanceof ApiError && err.code === "kyc_required") setKycNeeded(true);

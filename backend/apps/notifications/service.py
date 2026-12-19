@@ -38,6 +38,18 @@ TEMPLATES = {
         "fr": "Un voyageur est déjà assuré sur ces dates : contrat voyage non émis. Vous êtes remboursé de {amount} MRU.",
         "ar": "أحد المسافرين مؤمَّن بالفعل في هذه التواريخ: لم يصدر عقد السفر. سيتم رد مبلغ {amount} أوقية.",
     },
+    "policy_refused_departed": {
+        "fr": "Le départ de votre voyage était passé à la confirmation du paiement : contrat voyage non émis. "
+              "Vous êtes remboursé de {amount} MRU.",
+        "ar": "كان موعد مغادرة رحلتك قد فات عند تأكيد الدفع: لم يصدر عقد السفر. سيتم رد مبلغ {amount} أوقية.",
+    },
+    # Montant encaissé par l'opérateur différent du montant demandé (payments/services.py) : rendu aussitôt.
+    "payment_amount_mismatch": {
+        "fr": "Votre paiement de {received} MRU ne correspond pas au montant demandé ({expected} MRU) : il vous est "
+              "remboursé. Recommencez le paiement dans l'app {platform}.",
+        "ar": "دفعتك البالغة {received} أوقية لا تطابق المبلغ المطلوب ({expected} أوقية): سيتم ردها إليك. "
+              "أعد الدفع في تطبيق {platform}.",
+    },
     # Selfie de contrôle de l'identité (accounts/selfie.py).
     "selfie_retake": {
         "fr": "{platform} : votre selfie n'a pas pu être contrôlé. Prenez-en un nouveau dans votre profil avant "

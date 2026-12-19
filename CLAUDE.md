@@ -295,7 +295,7 @@ compile_translations` ; sinon le test des traductions échoue.
 - **Surveillance** : Sentry si `SENTRY_DSN` (`config/monitoring.py`,
   `data_collection` : aucune donnée personnelle) ; alertes e-mail toutes les
   15 min au groupe « Équipe Sanad » (`backoffice/monitoring.py` : paiement en
-  attente > 1 h, envois en échec, compte qui consulte plus de `TRAVELER_CHECK_ALERT` (30) NNI de voyageurs
+  attente > 1 h, montant encaissé incohérent, envois en échec, compte qui consulte plus de `TRAVELER_CHECK_ALERT` (30) NNI de voyageurs
   différents en 24 h, signalé une fois) ; `GET /api/health` (base joignable) pour
   l'hébergeur. Un envoi qui échoue est enregistré (`NotificationFailure`, numéro
   masqué) et ne fait jamais échouer l'opération qui l'a demandé.
@@ -390,6 +390,14 @@ compile_translations` ; sinon le test des traductions échoue.
   (développement) ») ; hors DEMO_MODE, ces noms renvoient aux vrais adaptateurs (non écrits, refusés).
   Écran de paiement : identité, puis selfie (seul le bandeau de l'étape manquante s'affiche), puis Payer.
 - Aucune donnée de compte mobile money stockée ; seules les références.
+- **Jamais d'effet rétroactif** (`policies.services.check_not_backdated`, au lancement du paiement et à sa
+  confirmation, particuliers et commandes) : un brouillon auto dont la date d'effet est passée repart d'aujourd'hui
+  pour la même durée, prime inchangée (audit « policy.redated ») ; voyage dont le départ est passé : refusé au
+  paiement (`travel_departed`), ou `paid → refused` et remboursé s'il part avant la confirmation (SMS
+  `policy_refused_departed`). Sinon un sinistre survenu avant le paiement serait couvert.
+- **Montant encaissé ≠ montant demandé** : contrat non payé, montant reçu remboursé aussitôt (même au-delà du
+  montant demandé ; paiement « remboursé », un rappel rejoué ne rembourse pas deux fois), SMS
+  `payment_amount_mismatch` au client (ou au membre qui a commandé), alerte à l'équipe.
 - **Reversement** : jamais d'écriture à la main sur les lignes ni les relevés (tout passe par
   `settlements/services.py`) ; un remboursement d'un contrat accepté va sur le relevé suivant. Ouvert : commission
   sur la prime **hors taxes** (taxes inconnues de l'app, calcul sur la prime totale) et taux **par produit**

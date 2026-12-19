@@ -183,6 +183,27 @@ def create_policy(customer, quote: Quote, starts_on: date | None = None, renewal
 
 OVERLAP_REFUSAL = "Véhicule déjà couvert sur cette période : paiement remboursé."
 TRAVEL_OVERLAP_REFUSAL = "Voyageur déjà couvert sur ces dates : paiement remboursé."
+TRAVEL_DEPARTED_REFUSAL = "Départ du voyage déjà passé à la confirmation du paiement : paiement remboursé."
+
+
+def check_not_backdated(policy: Policy, today: date | None = None) -> None:
+    """Jamais d'effet rétroactif : un contrat ne couvre rien avant son paiement (sinon un sinistre survenu
+    entre la création du brouillon et le paiement serait couvert). Appelé à chaque paiement, police verrouillée.
+
+    Auto : un brouillon dont la date d'effet est passée repart d'aujourd'hui, pour la même durée (prime inchangée).
+    Voyage : départ passé → ValidationError « travel_departed » (créer un nouveau voyage).
+    """
+    today = today or timezone.localdate()
+    if policy.starts_on >= today:
+        return
+    if policy.is_travel:
+        raise ValidationError("Le départ de ce voyage est passé : il ne peut plus être assuré. Créez un nouveau voyage.",
+                              code="travel_departed")
+    old_start = policy.starts_on
+    policy.starts_on = today
+    policy.ends_on = Policy.compute_end(today, policy.quote.duration_months)
+    policy.save(update_fields=["starts_on", "ends_on", "updated_at"])
+    record("policy.redated", policy, old_start=old_start.isoformat(), new_start=today.isoformat())
 
 
 def on_payment_confirmed(policy: Policy):
@@ -193,6 +214,12 @@ def on_payment_confirmed(policy: Policy):
     policy.status = Policy.Status.PAID
     policy.save(update_fields=["status", "updated_at"])
     record("policy.paid", policy)
+    # Paiement lancé un jour, confirmé le lendemain (ou plus tard) : même règle qu'au lancement du paiement.
+    try:
+        check_not_backdated(policy)
+    except ValidationError:  # voyage : le départ est passé entre-temps
+        return _refuse(policy, actor=None, reason=TRAVEL_DEPARTED_REFUSAL, refund_note="Départ déjà passé",
+                       template="policy_refused_departed")
     # Un véhicule ne peut pas être couvert deux fois. Vérifié au devis, mais deux brouillons du même
     # véhicule peuvent être payés l'un après l'autre (ou un particulier et une flotte) : on revérifie ici.
     # Verrou sur toutes les fiches de cette immatriculation : deux confirmations simultanées passent

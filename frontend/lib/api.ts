@@ -43,7 +43,10 @@ function errorCode(data: unknown): string {
 }
 
 /** Refus que l'app traduit elle-même (français et arabe), quel que soit l'écran qui affiche l'erreur. */
-const TRANSLATED_CODES: Partial<Record<string, Key>> = { demo_phone_only: "demoPhoneOnly" };
+const TRANSLATED_CODES: Partial<Record<string, Key>> = {
+  demo_phone_only: "demoPhoneOnly",
+  travel_departed: "travelDeparted", // paiement d'un voyage dont le départ est passé (particulier ou entreprise)
+};
 
 function firstMessage(data: unknown): string {
   if (!data || typeof data !== "object") return "";

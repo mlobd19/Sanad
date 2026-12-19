@@ -1,5 +1,5 @@
-"""Alertes à l'équipe (toutes les 15 min, Celery) : paiements bloqués, messages en échec et comptes qui
-consultent beaucoup de NNI de voyageurs.
+"""Alertes à l'équipe (toutes les 15 min, Celery) : paiements bloqués, montants encaissés incohérents, messages
+en échec et comptes qui consultent beaucoup de NNI de voyageurs.
 
 Chaque passage ne signale que ce qui est apparu depuis le précédent : un paiement l'est une fois,
 quand il dépasse 1 h d'attente ; un échec d'envoi l'est une fois, dans les 15 min qui suivent ; un compte
@@ -44,6 +44,7 @@ def collect_alerts(now=None) -> list[str]:
     for payment in stuck.order_by("created_at"):
         lines.append(f"Paiement en attente depuis plus d'1 h : {payment.provider} · {payment.amount} MRU · "
                      f"réf. {payment.external_ref or payment.pk}")
+    lines += _amount_mismatch_alerts(now)
     failures = NotificationFailure.objects.filter(created_at__gt=now - CHECK_EVERY)
     if failures.exists():
         by_channel = {}
@@ -53,6 +54,25 @@ def collect_alerts(now=None) -> list[str]:
         lines.append(f"Envois en échec dans les 15 dernières minutes : {detail} "
                      "(back-office › Technique › Envois en échec).")
     lines += _traveler_check_alerts(now)
+    return lines
+
+
+def _amount_mismatch_alerts(now) -> list[str]:
+    """Montant encaissé ≠ montant demandé (payments/services.py) : rendu automatiquement, mais l'équipe vérifie
+    avec l'opérateur, surtout si le remboursement a échoué. Chaque cas est signalé une fois."""
+    from apps.audit.models import AuditEvent
+    from apps.payments.models import Payment
+
+    events = AuditEvent.objects.filter(action="payment.amount_mismatch", created_at__lte=now,
+                                       created_at__gt=now - CHECK_EVERY).order_by("created_at")
+    lines = []
+    for event in events:
+        payment = Payment.objects.filter(pk=event.object_id).first()
+        refund = {"done": "remboursé", "failed": "REMBOURSEMENT EN ÉCHEC, à reprendre à la main"}.get(
+            event.data.get("refund_status"), "rien à rembourser")
+        lines.append(f"Montant incohérent : {event.data.get('received')} MRU reçus au lieu de "
+                     f"{event.data.get('expected')} MRU · {payment.provider if payment else '?'} · "
+                     f"réf. {(payment.external_ref or payment.pk) if payment else event.object_id} · {refund}.")
     return lines
 
 
