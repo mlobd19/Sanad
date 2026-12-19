@@ -16,6 +16,15 @@ from .providers import InvalidCallback, get_provider
 
 logger = logging.getLogger("payments")
 
+# Rappels des opérateurs (point d'entrée public, sans connexion) : un vrai rappel tient en quelques centaines
+# d'octets. Au-delà de CALLBACK_MAX_BYTES, refusé ; d'un rappel refusé, on ne garde que le début (journal borné).
+CALLBACK_MAX_BYTES = 16 * 1024
+REJECTED_BODY_KEPT = 2 * 1024
+
+
+class CallbackTooLarge(InvalidCallback):
+    pass
+
 
 def _payer(payer_phone: str) -> str:
     """Numéro qui paie (facultatif) : forme +222XXXXXXXX, ou ValidationError s'il est invalide."""
@@ -96,13 +105,19 @@ def initiate_order_payment(member, order: Order, provider_name: str, payer_phone
 
 
 def handle_callback(provider_name: str, body: bytes, headers) -> str:
-    """Traite un callback opérateur. Idempotent : rejouer le même callback ne change rien."""
+    """Traite un callback opérateur. Idempotent : rejouer le même callback ne change rien.
+
+    Opérateur inconnu ou non configuré : KeyError, rien n'est enregistré (sinon n'importe qui remplirait le journal
+    avec des noms inventés). Contenu trop gros ou signature fausse : InvalidCallback, début du contenu journalisé.
+    """
+    provider = get_provider(provider_name)  # KeyError : refusé sans trace
     try:
-        provider = get_provider(provider_name)
+        if len(body) > CALLBACK_MAX_BYTES:
+            raise CallbackTooLarge(f"Contenu trop volumineux ({len(body)} octets)")
         data = provider.parse_callback(body, headers)
-    except (KeyError, InvalidCallback) as exc:
-        CallbackLog.objects.create(provider=provider_name, signature_ok=False, body=body.decode(errors="replace"),
-                                   outcome=str(exc)[:80])
+    except InvalidCallback as exc:
+        CallbackLog.objects.create(provider=provider.name, signature_ok=False,
+                                   body=body[:REJECTED_BODY_KEPT].decode(errors="replace"), outcome=str(exc)[:80])
         raise
     with transaction.atomic():
         # Pas de select_related("policy") : Payment.policy est nullable (paiement d'une commande), la jointure

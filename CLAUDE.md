@@ -104,7 +104,8 @@ compile_translations` ; sinon le test des traductions échoue.
     de vie que l'auto dans `services.py`. Pays : `countries.json` (FR, AR, EN), identique à
     `frontend/lib/countries.json` (test)
   - `payments` : un adaptateur par opérateur (`providers.py`), callbacks signés
-    HMAC et idempotents, remboursements ; un paiement porte une police OU une
+    HMAC et idempotents (point d'entrée public : `PAYMENT_CALLBACK_THROTTLE_RATE` 120/min par IP, 16 Ko au
+    plus, opérateur inconnu refusé sans trace, 2 Ko gardés d'un rappel refusé), remboursements ; un paiement porte une police OU une
     commande (`policies.Order`), remboursable ligne par ligne
   - `attestations` : numéro `SN-AAAA-NNNNNN`, signature Ed25519, QR, vérification
     publique `/v/<jeton>` (logo et nom en tête), révocation ; voyage : une attestation par voyageur

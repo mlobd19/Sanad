@@ -199,6 +199,9 @@ REST_FRAMEWORK = {
         "pin": env("PIN_THROTTLE_RATE", "30/hour"),
         # Réclamations déposées dans l'app, par compte.
         "complaint": env("COMPLAINT_THROTTLE_RATE", "10/day"),
+        # Rappels des opérateurs de paiement (public, sans connexion), par adresse IP : large pour ne jamais
+        # bloquer un opérateur (qui rejoue de toute façon un rappel refusé), mais borne qui remplit la base.
+        "payment_callback": env("PAYMENT_CALLBACK_THROTTLE_RATE", "120/minute"),
     },
 }
 

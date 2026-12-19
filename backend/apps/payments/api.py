@@ -4,8 +4,6 @@ from django.conf import settings
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.views.decorators.csrf import csrf_exempt
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,7 +13,7 @@ from apps.policies.models import Policy
 
 from .models import Payment
 from .providers import InvalidCallback, SimulatedProvider, available_providers, simulator_mode
-from .services import handle_callback, initiate_payment
+from .services import CALLBACK_MAX_BYTES, CallbackTooLarge, handle_callback, initiate_payment
 
 
 class ProviderListView(APIView):
@@ -39,17 +37,28 @@ class PayPolicyView(APIView):
         )
 
 
-@csrf_exempt
-@api_view(["POST"])
-@authentication_classes([])
-@permission_classes([AllowAny])
-def callback(request, provider):
-    """Appelé par l'opérateur. Authentifié par signature HMAC, pas par session."""
-    try:
-        outcome = handle_callback(provider, request.body, request.headers)
-    except (KeyError, InvalidCallback):
-        return Response({"detail": "Callback refusé."}, status=400)
-    return Response({"outcome": outcome})
+class CallbackView(APIView):
+    """Appelé par l'opérateur. Authentifié par signature HMAC, pas par session. Public : limité par adresse IP
+    (PAYMENT_CALLBACK_THROTTLE_RATE), contenu plafonné (CALLBACK_MAX_BYTES)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "payment_callback"
+
+    def post(self, request, provider):
+        try:
+            announced = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            announced = 0
+        if announced > CALLBACK_MAX_BYTES:  # refusé avant de lire le contenu, sans trace
+            return Response({"detail": "Callback refusé."}, status=413)
+        try:
+            outcome = handle_callback(provider, request.body, request.headers)
+        except CallbackTooLarge:
+            return Response({"detail": "Callback refusé."}, status=413)
+        except (KeyError, InvalidCallback):
+            return Response({"detail": "Callback refusé."}, status=400)
+        return Response({"outcome": outcome})
 
 
 class SimulateConfirmView(APIView):
