@@ -61,6 +61,10 @@ api = [
     path("attestations/<int:attestation_id>/qr", attestations.QrMatrixView.as_view()),
     path("attestations/<int:attestation_id>/pdf", attestations.AttestationPdfView.as_view()),
     path("verify/public-key", attestations.PublicKeyView.as_view()),
+    # App de contrôle des agents (/verifier) : avant « verify/<token> », qui les prendrait pour des jetons.
+    path("verify/keys", attestations.VerifyKeysView.as_view()),
+    path("verify/revoked", attestations.VerifyRevokedView.as_view()),
+    path("verify/directory", attestations.VerifyDirectoryView.as_view()),
     path("verify/<str:token>", attestations.VerifyView.as_view()),
     # Portail assureur
     # Espace entreprise

@@ -137,6 +137,28 @@ nouvelle version : service › **Manual Deploy** › *Deploy latest commit* (d'a
 4. Espace pro (`/connexion?espace=pro`) : `agent@nasr.test` (ou mar, medina, iman) ou
    `entreprise@demo.test`, mot de passe `DEMO_PASSWORD`, code `DEMO_OTP_CODE`.
 
+## 4 bis. App de contrôle des agents (`/verifier`)
+
+Adresse à donner aux agents (police, gendarmerie, sécurité routière) : **`<web>/verifier`**, par exemple
+`https://sanad-web-xxxx.onrender.com/verifier`. Publique, sans compte. Elle vérifie le QR code d'une attestation
+**même sans internet**, à condition d'avoir été ouverte une fois avec le réseau.
+
+Installation sur l'écran d'accueil (à faire avec le réseau, une seule fois) :
+
+- **Android (Chrome)** : ouvrir l'adresse, menu ⋮ › *Ajouter à l'écran d'accueil* (ou *Installer l'application*).
+  L'icône « Contrôle » ouvre l'app en plein écran.
+- **iPhone (Safari)** : ouvrir l'adresse, bouton *Partager* › *Sur l'écran d'accueil*.
+
+Ensuite : ouvrir l'app de temps en temps avec le réseau. La liste des attestations annulées se met à jour toute
+seule à l'ouverture ; au-delà de 7 jours sans mise à jour, l'app l'écrit en orange. Vérification : avec le réseau,
+la page doit afficher « Annulations à jour du … » ; scanner une attestation de démonstration → « Valable ».
+
+Changement de la clé de signature (`ATTESTATION_SIGNING_KEY`) : les attestations déjà émises restent signées
+avec l'ancienne. Avant de changer la clé, noter sa clé publique (`<api>/api/verify/public-key`, champ
+`public_key`) et la mettre dans **`ATTESTATION_PREVIOUS_PUBLIC_KEYS`** (sanad-api, plusieurs clés séparées par
+des virgules ; une valeur illisible empêche Django de démarrer) : `/v/` et l'app de contrôle continuent de les
+reconnaître. Sans elle, ces attestations s'affichent « Clé inconnue ».
+
 ## 5. Premier accès au back-office
 
 1. Ouvrez `<web>/admin/`.

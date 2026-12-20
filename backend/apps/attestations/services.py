@@ -93,6 +93,8 @@ def check(token: str) -> dict:
     """Vérification complète : signature, puis statut en base (révocation, dates)."""
     try:
         payload = signing.verify(token)
+    except signing.UnknownKey:
+        return {"authentic": False, "status": "unknown_key", "message": "Clé de signature inconnue."}
     except signing.InvalidToken:
         return {"authentic": False, "status": "invalid", "message": "Attestation non authentique."}
 

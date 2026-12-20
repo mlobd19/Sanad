@@ -19,6 +19,9 @@
      (jamais redéfinies dans les thèmes ; jamais de QR inversé ni de fond coloré). PDF et /v/ : noir. */
   --qr-ink: #062f22;
   --qr-paper: #ffffff;
+  /* Viseur de l'app de contrôle (/verifier), sur l'image de la caméra : mêmes valeurs en clair et en sombre. */
+  --camera-bg: #000000;
+  --camera-frame: #ffffff;
   --sand-text: #4e2f05;
   --red: #a32626;
   --red-tint: #fbe4e4;
@@ -638,3 +641,43 @@ a[data-nav]:active, a[data-nav][data-pressed], .btn:not(:disabled):active, [data
 /* Logo Houwiyeti des boutons « Vérifier avec Houwiyeti » : cercle (fichier officiel carré), liseré de la
    couleur du texte du bouton (blanc en clair, foncé en sombre). */
 .houwiyeti-mark { width: 36px; height: 36px; margin-block: -4px; border-radius: 50%; object-fit: cover; flex-shrink: 0; box-shadow: 0 0 0 2px var(--on-green); }
+
+/* --- App de contrôle des agents (/verifier) : lisible en plein soleil, gros boutons (≥ 56 px) --- */
+.ver-app { background: var(--bg); }
+.ver-head { background: var(--green-deep); color: #fff; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ver-brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 21px; font-weight: 700; line-height: 28px; }
+.ver-head-actions { display: flex; gap: 8px; }
+.ver-head .btn-on-dark.icon-only { width: 56px; height: 56px; border-radius: 28px; }
+.ver-main { flex: 1; padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
+.ver-intro { margin: 0; font-size: 18px; line-height: 1.5; color: var(--ink); font-weight: 500; }
+.btn.ver-btn { min-height: 64px; font-size: 19px; border-radius: 18px; }
+.btn.ver-scan { min-height: 88px; font-size: 22px; gap: 14px; }
+.btn.outline.ver-btn { border-width: 2.5px; }
+.ver-manual { display: flex; flex-direction: column; gap: 10px; }
+.ver-label { font-weight: 700; font-size: 16px; color: var(--ink); }
+.input.ver-input { min-height: 60px; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+.ver-alert { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--red-tint); color: var(--red); font-weight: 700; font-size: 16px; }
+.ver-list, .ver-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line-strong); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; }
+.ver-list.is-stale, .ver-note.is-stale { background: var(--sand-tint); border-color: var(--sand); color: var(--sand-text); }
+.ver-note.is-online { background: var(--green-tint); border-color: var(--green); color: var(--ink); }
+.ver-privacy { margin: 0; color: var(--muted); font-size: 14px; }
+.ver-hint { margin: 0; text-align: center; font-size: 17px; font-weight: 600; }
+.ver-scanner { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 62dvh; border-radius: 20px; overflow: hidden; background: var(--camera-bg); }
+.ver-scanner video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ver-frame { position: absolute; inset: 18%; border: 4px solid var(--camera-frame); border-radius: 18px; box-shadow: 0 0 0 100vmax var(--scrim); }
+.ver-result { border-radius: 22px; padding: 22px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ver-result h1 { margin: 0; font-family: var(--display); font-size: 38px; line-height: 1.1; font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em; }
+[dir="rtl"] .ver-result h1 { font-family: "Noto Kufi Arabic", var(--display); letter-spacing: 0; }
+.ver-result p { margin: 0; font-size: 18px; line-height: 1.45; font-weight: 600; }
+.ver-result.tone-ok { background: var(--green); color: var(--on-green); }
+.ver-result.tone-warn { background: var(--sand); color: var(--on-sand); }
+.ver-result.tone-bad { background: var(--red); color: var(--on-red); }
+.ver-details { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px; }
+.ver-details > div { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ver-details > div:last-child { border-bottom: 0; }
+.ver-details dt { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ver-details dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; color: var(--ink); }
+.ver-details dd[dir="ltr"] { text-align: start; }
+[dir="rtl"] .ver-details dd[dir="ltr"] { text-align: right; }
+.ver-details .is-big dd { font-family: var(--display); font-size: 32px; letter-spacing: 0.04em; }
+.ver-details a { color: var(--green); }

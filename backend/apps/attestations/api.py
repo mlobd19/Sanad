@@ -3,11 +3,12 @@ from datetime import date
 
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils.cache import patch_cache_control
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import signing
+from . import offline, signing
 from .models import Attestation
 from .services import QR_BORDER, AttestationRevoked, attestation_for, attestation_pdf, check, qr_matrix, qr_png
 
@@ -33,6 +34,49 @@ class PublicKeyView(APIView):
         vk = signing.public_key()
         return Response({"algorithm": "Ed25519", "key_id": signing.key_id(vk),
                          "public_key": base64.b64encode(bytes(vk)).decode()})
+
+
+def _cached(response: Response, seconds: int) -> Response:
+    patch_cache_control(response, public=True, max_age=seconds)
+    return response
+
+
+class VerifyKeysView(APIView):
+    """App de contrôle : toutes les clés publiques valides, par identifiant (« k » des jetons)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "verify_sync"
+
+    def get(self, request):
+        return _cached(Response({"algorithm": "Ed25519", "keys": offline.public_keys()}), 3600)
+
+
+class VerifyRevokedView(APIView):
+    """App de contrôle : attestations annulées (numéro et date), liste signée par Sanad ; ?since= pour la
+    différence depuis la dernière mise à jour."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "verify_sync"
+
+    def get(self, request):
+        try:
+            since = offline.parse_since(request.query_params.get("since"))
+        except ValueError:
+            return Response({"detail": "since : horodatage ISO 8601 attendu."}, status=400)
+        return _cached(Response({"document": offline.revoked_document(since)}), 60)
+
+
+class VerifyDirectoryView(APIView):
+    """App de contrôle : noms des compagnies et des formules, numéros d'assistance (rien de personnel)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "verify_sync"
+
+    def get(self, request):
+        return _cached(Response(offline.directory()), 3600)
 
 
 class QrCodeView(APIView):

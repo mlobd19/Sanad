@@ -9,6 +9,8 @@ backend/staticfiles/
 .pytest_cache/
 node_modules/
 .next/
+frontend/test-results/
+frontend/playwright-report/
 *.tsbuildinfo
 
 # Logos des compagnies : fichiers fournis par les assureurs, hors dépôt

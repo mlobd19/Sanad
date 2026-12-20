@@ -19,7 +19,7 @@ python manage.py runserver            # API sur :8000 (ne pas ouvrir directement
 python manage.py reset_demo           # remise à zéro de la démo (DEMO_MODE seulement)
 
 # Application client
-cd frontend && npm run dev            # http://localhost:3000 : app, /assureur, /entreprise, /admin
+cd frontend && npm run dev            # http://localhost:3000 : app, /assureur, /entreprise, /admin, /verifier
 ```
 
 Dans VS Code : tâche **« Lancer Sanad »** (les deux serveurs).
@@ -33,6 +33,7 @@ s'affichent dans la console du backend (backend de notification `Console`).
 ```bash
 cd backend && pytest                  # doit rester 100 % vert
 cd frontend && npx next build         # doit compiler sans erreur TypeScript
+cd frontend && npm run test:verify    # app de contrôle : vecteurs partagés (aussi lancé par pytest)
 ```
 
 Ajouter un test pour chaque règle métier nouvelle ou bug corrigé.
@@ -108,7 +109,8 @@ compile_translations` ; sinon le test des traductions échoue.
     plus, opérateur inconnu refusé sans trace, 2 Ko gardés d'un rappel refusé), remboursements ; un paiement porte une police OU une
     commande (`policies.Order`), remboursable ligne par ligne
   - `attestations` : numéro `SN-AAAA-NNNNNN`, signature Ed25519, QR, vérification
-    publique `/v/<jeton>` (logo et nom en tête), révocation ; voyage : une attestation par voyageur
+    publique `/v/<jeton>` (logo et nom en tête), révocation, données de l'app de contrôle hors ligne
+    (`offline.py`, section « Application de contrôle ») ; voyage : une attestation par voyageur
     (`Attestation.traveler`), PDF français, arabe et anglais (`pdf_travel.py` : nom et n° de passeport,
     naissance, destinations, dates, garanties et plafonds, assistance 24 h/24, mention Schengen) ;
     PDF bilingue de l'auto (`pdf.py`, fpdf2 + HarfBuzz
@@ -259,6 +261,47 @@ compile_translations` ; sinon le test des traductions échoue.
   - Portail assureur : `/assureur` (web, bureau d'abord, styles `.portal*`),
     réservé au rôle `insurer_agent`. Onglets : demandes, polices émises, sinistres, **Reversements** (prochain
     relevé, relevés avec CSV par contrat, suivi mensuel), vus du côté de la compagnie (« À recevoir », « Reçu »).
+
+## Application de contrôle (`/verifier`)
+
+App web des agents (police, gendarmerie, sécurité routière) : vérifie une attestation en scannant son QR code,
+**même sans internet**. Publique, sans compte ni connexion (comme `/v/`), hors des espaces client, entreprise et
+assureur (pas dans `lib/screens.ts`, ni `useSpace`).
+
+- **Principe** : le QR code porte `…/v/<jeton>` ; le jeton (`attestations/signing.py`) est signé en Ed25519, son
+  « k » désigne la clé. L'app vérifie la signature dans le navigateur (`@noble/ed25519`, embarqué, règles strictes
+  RFC 8032 comme libsodium) avec les clés gardées sur le téléphone, puis annulation et dates.
+- **Backend** (`attestations/offline.py`, vues dans `api.py`, limite `VERIFY_SYNC_THROTTLE_RATE` 600/h, cache HTTP,
+  aucune donnée personnelle) : `GET /api/verify/keys` (clé actuelle + `ATTESTATION_PREVIOUS_PUBLIC_KEYS`, pour
+  survivre à un changement de clé ; `signing.verify` choisit la clé par « k », sinon `UnknownKey`, statut
+  `unknown_key` aussi sur `/v/`) ; `GET /api/verify/revoked?since=` (numéro + date d'annulation seulement, liste
+  **signée** comme un jeton, `generated_at`, par différence, 10 min de recouvrement) ; `GET /api/verify/directory`
+  (compagnies : nom, assistance ; formules : code → nom). `/api/verify/public-key` inchangée.
+- **Règle hors ligne** : `offline.offline_check` (référence) = `frontend/lib/verifyCore.ts` (sans aucun import de
+  l'app : Node l'exécute tel quel). Ordre : « k » illisible → falsifiée ; clé absente → clé inconnue ; signature ou
+  champs `n f t i g k` manquants → falsifiée ; annulée ; pas encore en vigueur ; expirée ; valable. Jour : date de
+  Nouakchott (UTC). **Vecteurs partagés** : `python manage.py export_verify_vectors` →
+  `frontend/tests/verify-vectors.json` (clé de test = octets 0..31, publique) ; `test_verify_offline.py` vérifie
+  qu'il est à jour et lance `npm run test:verify` (`tests/verify.test.ts`, `node --test`) : même résultat exigé.
+  Toute modification de la règle : les deux fichiers, puis régénérer les vecteurs.
+- **App** (`app/verifier/`, `components/QrScanner.tsx`, `lib/verifyStore.ts`) : caméra arrière, `BarcodeDetector`
+  sinon `jsqr` embarqué ; saisie du lien ou du numéro en secours (numéro seul : seulement « non annulé » ou
+  « annulée », authenticité non vérifiée, dit à l'écran). Résultats en grand et en couleur : Valable · Expirée · Pas
+  encore en vigueur · Annulée · Falsifiée · Clé inconnue, puis plaque (`formatPlate`) ou fin du passeport et
+  destinations, compagnie et formule (annuaire), dates, numéro. « Vérifié sans réseau · annulations à jour du
+  <date> » (date tirée de la liste signée) ; plus de 7 jours → orange, invitation à se connecter. Avec le réseau :
+  mise à jour en arrière-plan à l'ouverture, puis `/api/verify/<jeton>` (4 s au plus) remplace le résultat hors
+  ligne (« unknown » : on garde le hors ligne). Listes signées gardées telles quelles (localStorage), signature
+  revérifiée à chaque ouverture : une liste modifiée est jetée et redemandée en entier. **Aucun historique**
+  des contrôles. FR + AR (textes `ver*`), clair / sombre, boutons ≥ 56 px.
+- **Installable** : manifeste propre `public/verifier/manifest.webmanifest` (« Sanad Contrôle », portée
+  `/verifier`) ; service worker `public/verifier-sw.js` enregistré avec la portée `/verifier` **en production
+  seulement** : écran servi depuis le cache puis rafraîchi, `/_next/static` gardés, nouvelle version = nouveau
+  cache ; jamais l'API. Adresse à donner aux agents et installation : `DEPLOIEMENT.md`.
+- **Test de bout en bout** : `npm run test:e2e` (Playwright, Chrome du poste ; Django de test signé avec la clé des
+  vecteurs, `next build`) : ouverture en ligne, réseau vraiment coupé (relais local fermé), rechargement,
+  vérifications FR, AR, sombre, liste ancienne ; captures 390 × 844 dans `audit-captures/verifier/` (hors dépôt).
+  Pas dans la CI (la CI lance `test:verify`).
 
 ## Configuration et production
 
@@ -448,7 +491,8 @@ icône de l'app `public/icon.svg` (+ PNG 192 / 512, `icon-maskable-512.png`, `ap
 `favicon.ico` 16 + 32 px). **Adresses versionnées** (`?v=2`, les navigateurs gardent l'ancienne icône en
 cache) : à changer **à chaque nouveau logo** dans `app/layout.tsx` (`ICON_VERSION`), `public/manifest.webmanifest`
 et `backend/apps/backoffice/templates/sanad/icons.html` (fragment inclus par le back-office et la
-vérification publique `/v/`) ; un test vérifie qu'ils concordent. Palette dans `globals.css` (`--green #08603F`,
+vérification publique `/v/`), ainsi que l'app de contrôle (`public/verifier/manifest.webmanifest`,
+`app/verifier/layout.tsx`, `public/verifier-sw.js`) ; un test vérifie qu'ils concordent. Palette dans `globals.css` (`--green #08603F`,
 `--green-deep #062F22`, `--sand #F0A43A`, `--ink #0B1A14`). Contraste élevé,
 cibles tactiles ≥ 44 px, vrais `<button>` / `<a>`, libellés accessibles.
 
@@ -489,7 +533,7 @@ attestations (impression) et vérification publique `/v/`.
    (offre payante : disque persistant, réseau privé, worker Celery)
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),
    fournisseur SMS, envoi d'emails (SMTP)
-5. Mode hors ligne (service worker)
+5. Mode hors ligne (service worker) de l'app client (fait pour l'app de contrôle `/verifier`)
 6. Réclamations : dépôt depuis l'espace entreprise et réponse de la compagnie dans son portail (dépôt par
    le particulier fait) ; reporting au format défini par la BCM
 

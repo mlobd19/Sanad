@@ -3,8 +3,10 @@
 Format du jeton porté par le QR code :
     base64url(JSON canonique du contenu) "." base64url(signature)
 
-La vérification hors ligne n'a besoin que de la clé publique : une app de
-contrôle peut la garder en cache et vérifier sans réseau.
+La vérification hors ligne n'a besoin que de la clé publique : l'app de
+contrôle (/verifier) garde en cache toutes les clés valides (GET /api/verify/keys) et choisit celle que
+désigne « k » dans le jeton. Changement de clé : la nouvelle signe, les anciennes restent vérifiables tant
+que leur clé publique figure dans ATTESTATION_PREVIOUS_PUBLIC_KEYS.
 """
 import base64
 import binascii
@@ -21,6 +23,10 @@ logger = logging.getLogger("attestations")
 
 class InvalidToken(Exception):
     pass
+
+
+class UnknownKey(InvalidToken):
+    """Jeton signé par une clé que Sanad ne reconnaît pas (ni l'actuelle ni une ancienne encore valide)."""
 
 
 def _b64e(raw: bytes) -> str:
@@ -52,6 +58,19 @@ def decode_seed(text: str) -> bytes:
     return seed
 
 
+def decode_public_key(text: str) -> VerifyKey:
+    """Clé publique Ed25519 en base64 (standard ou base64url, avec ou sans « = ») ; ValueError sinon."""
+    text = (text or "").strip()
+    padded = text + "=" * (-len(text) % 4)
+    try:
+        raw = base64.urlsafe_b64decode(padded) if ("-" in text or "_" in text) else base64.b64decode(padded, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError(f"Clé publique illisible : {text[:12]}…") from None
+    if len(raw) != 32:
+        raise ValueError(f"Clé publique de {len(raw)} octets (32 attendus) : {text[:12]}…")
+    return VerifyKey(raw)
+
+
 def get_signing_key() -> SigningKey:
     seed_b64 = settings.ATTESTATION_SIGNING_KEY
     if seed_b64:
@@ -71,22 +90,44 @@ def key_id(vk: VerifyKey | None = None) -> str:
     return hashlib.sha256(bytes(vk)).hexdigest()[:8]
 
 
-def sign(payload: dict) -> str:
+def verification_keys() -> dict[str, VerifyKey]:
+    """Clés publiques valides, par identifiant (« k » des jetons) : l'actuelle, puis les anciennes."""
+    current = public_key()
+    keys = {key_id(current): current}
+    for text in settings.ATTESTATION_PREVIOUS_PUBLIC_KEYS:
+        vk = decode_public_key(text)
+        keys.setdefault(key_id(vk), vk)
+    return keys
+
+
+def encode_key(vk: VerifyKey) -> str:
+    return base64.b64encode(bytes(vk)).decode()
+
+
+def sign(payload: dict, key: SigningKey | None = None) -> str:
     body = canonical(payload)
-    signature = get_signing_key().sign(body).signature
+    signature = (key or get_signing_key()).sign(body).signature
     return f"{_b64e(body)}.{_b64e(signature)}"
 
 
 def verify(token: str, vk: VerifyKey | None = None) -> dict:
-    """Vérifie la signature et renvoie le contenu. N'interroge pas la base."""
-    vk = vk or public_key()
+    """Vérifie la signature avec la clé que désigne « k » (ou `vk`) et renvoie le contenu. N'interroge pas la base.
+    UnknownKey si « k » ne désigne aucune clé valide ; InvalidToken si le jeton est illisible ou falsifié."""
     try:
         body_part, sig_part = token.split(".", 1)
         body, signature = _b64d(body_part), _b64d(sig_part)
-        vk.verify(body, signature)
-        return json.loads(body)
-    except (ValueError, BadSignatureError, json.JSONDecodeError) as exc:
+        payload = json.loads(body)
+    except (ValueError, json.JSONDecodeError) as exc:
         raise InvalidToken("Attestation non authentique.") from exc
+    if vk is None:
+        vk = verification_keys().get(payload.get("k")) if isinstance(payload, dict) else None
+        if vk is None:
+            raise UnknownKey("Clé de signature inconnue.")
+    try:
+        vk.verify(body, signature)
+    except (ValueError, BadSignatureError) as exc:
+        raise InvalidToken("Attestation non authentique.") from exc
+    return payload
 
 
 def generate_seed_b64() -> str:

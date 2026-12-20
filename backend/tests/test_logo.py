@@ -95,8 +95,15 @@ def test_icon_addresses_carry_the_logo_version_everywhere():
     assert "À changer à chaque nouveau logo" in layout
     for path in ("/manifest.webmanifest", "/favicon.ico", "/icon.svg", "/favicon-32.png", "/apple-touch-icon.png"):
         assert f'v("{path}")' in layout, path
-    manifest = json.loads((FRONTEND / "public/manifest.webmanifest").read_text())
-    assert all(i["src"].endswith(f"?v={version}") for i in manifest["icons"])
+    for name in ("public/manifest.webmanifest", "public/verifier/manifest.webmanifest"):  # app, app de contrôle
+        manifest = json.loads((FRONTEND / name).read_text())
+        assert all(i["src"].endswith(f"?v={version}") for i in manifest["icons"]), name
+        for icon in manifest["icons"]:
+            assert (FRONTEND / "public" / icon["src"].split("?")[0].lstrip("/")).exists(), icon["src"]
+    verifier = (FRONTEND / "app/verifier/layout.tsx").read_text(encoding="utf-8")
+    assert f'"/verifier/manifest.webmanifest?v={version}"' in verifier
+    worker = (FRONTEND / "public/verifier-sw.js").read_text(encoding="utf-8")  # fichiers gardés hors ligne
+    assert set(re.findall(r'\?v=(\w+)"', worker)) == {version}
     partial = ICON_PARTIAL.read_text(encoding="utf-8")
     links = re.findall(r'href="(/[^"]+)"', partial)
     assert sorted(links) == sorted(f"{p}?v={version}" for p in (

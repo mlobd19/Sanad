@@ -90,6 +90,13 @@ def production_errors(conf: dict) -> list[str]:
         except ValueError as exc:
             errors.append(f"{exc} Générer : python -c \"import base64, os; print(base64.b64encode(os.urandom(32)).decode())\"")
     errors += verify_url_errors(conf.get("ATTESTATION_VERIFY_BASE_URL") or "", demo)
+    for text in conf.get("ATTESTATION_PREVIOUS_PUBLIC_KEYS") or []:
+        from apps.attestations.signing import decode_public_key  # PyNaCl et django.conf seulement
+
+        try:
+            decode_public_key(text)
+        except ValueError as exc:
+            errors.append(f"ATTESTATION_PREVIOUS_PUBLIC_KEYS : {exc}")
     if demo and len((conf.get("DEMO_PASSWORD") or "").strip()) < 12:  # espaces des bords ignorés (seed_demo)
         errors.append("DEMO_MODE en ligne : DEMO_PASSWORD doit faire au moins 12 caractères.")
     return errors

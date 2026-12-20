@@ -181,6 +181,9 @@ REST_FRAMEWORK = {
         # abonnés. La vraie protection est la limite par numéro (OTP_MAX_SMS_PER_PHONE_PER_HOUR).
         "otp": env("OTP_THROTTLE_RATE", "60/hour"),
         "verify": "120/minute",
+        # App de contrôle (/verifier) : clés, annulations et annuaire, par adresse IP. Large : les téléphones des
+        # agents sur réseau mobile partagent souvent une même adresse ; réponses en cache HTTP de toute façon.
+        "verify_sync": env("VERIFY_SYNC_THROTTLE_RATE", "600/hour"),
         "pro_login": env("PRO_LOGIN_THROTTLE_RATE", "30/hour"),  # par adresse IP
         "password": env("PASSWORD_THROTTLE_RATE", "10/hour"),
         "scan": env("SCAN_THROTTLE_RATE", "20/hour"),
@@ -247,6 +250,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Sanad <no-reply@localhost>")
 # Clé Ed25519 (graine de 32 octets en base64) qui signe les attestations.
 # En production, elle vient d'un coffre de clés ; jamais du dépôt.
 ATTESTATION_SIGNING_KEY = env("ATTESTATION_SIGNING_KEY", "")
+# Changement de clé : clés publiques (base64) des anciennes clés, séparées par des virgules. Les attestations
+# qu'elles ont signées restent vérifiables (en ligne et dans l'app de contrôle, GET /api/verify/keys).
+ATTESTATION_PREVIOUS_PUBLIC_KEYS = [k.strip() for k in env("ATTESTATION_PREVIOUS_PUBLIC_KEYS", "").split(",") if k.strip()]
 ATTESTATION_VERIFY_BASE_URL = env("ATTESTATION_VERIFY_BASE_URL", "http://localhost:8000/v/")
 ATTESTATION_NUMBER_PREFIX = env("ATTESTATION_NUMBER_PREFIX", "SN")
 # Tant qu'aucun partenariat n'est signé, le PDF porte la mention « SPÉCIMEN, sans valeur d'assurance ».

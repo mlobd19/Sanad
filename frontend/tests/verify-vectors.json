@@ -1,0 +1,138 @@
+{
+  "_": "Généré par `python manage.py export_verify_vectors` (apps/attestations/offline.py). Ne pas modifier à la main : tests/test_verify_offline.py vérifie qu'il est à jour.",
+  "today": "2026-12-19",
+  "keys": {
+    "56475aa7": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+  },
+  "revoked_document": "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTE5VDA4OjAwOjAwKzAwOjAwIiwiayI6IjU2NDc1YWE3Iiwia2luZCI6InJldm9rZWQiLCJyZXZva2VkIjpbeyJhdCI6IjIwMjYtMTItMThUMTU6MzA6MDArMDA6MDAiLCJuIjoiU04tMjAyNi0wMDAxMDQifV0sInNpbmNlIjpudWxsfQ.OnOD-_NfmD705Bla9qcV7zelPQ6Jq4pA1b8bQkj_Dyh0J6K8L4B7nDvpA9xAqcjicaTZNUOUcALJY3Sex7dLAw",
+  "documents": [
+    {
+      "name": "liste des annulations signée",
+      "document": "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTEyLTE5VDA4OjAwOjAwKzAwOjAwIiwiayI6IjU2NDc1YWE3Iiwia2luZCI6InJldm9rZWQiLCJyZXZva2VkIjpbeyJhdCI6IjIwMjYtMTItMThUMTU6MzA6MDArMDA6MDAiLCJuIjoiU04tMjAyNi0wMDAxMDQifV0sInNpbmNlIjpudWxsfQ.OnOD-_NfmD705Bla9qcV7zelPQ6Jq4pA1b8bQkj_Dyh0J6K8L4B7nDvpA9xAqcjicaTZNUOUcALJY3Sex7dLAw",
+      "authentic": true
+    },
+    {
+      "name": "liste des annulations modifiée",
+      "document": "eyJnZW5lcmF0ZWRfYXQiOiIyMDI2LTAyLTE5VDA4OjAwOjAwKzAwOjAwIiwiayI6IjU2NDc1YWE3Iiwia2luZCI6InJldm9rZWQiLCJyZXZva2VkIjpbeyJhdCI6IjIwMjYtMTItMThUMTU6MzA6MDArMDA6MDAiLCJuIjoiU04tMjAyNi0wMDAxMDQifV0sInNpbmNlIjpudWxsfQ.OnOD-_NfmD705Bla9qcV7zelPQ6Jq4pA1b8bQkj_Dyh0J6K8L4B7nDvpA9xAqcjicaTZNUOUcALJY3Sex7dLAw",
+      "authentic": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "valable",
+      "input": "eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwMSIsInAiOiI2NjAyQkEwMCIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.f6669HfcPuX2wtdDnnyXe18W26evKKo1NvJNqDo_m5Gr1Gy_RsqeYSYaQFXnOpnGZWt3CDBa__Y20WgBay79AA",
+      "expected": {
+        "status": "valid",
+        "number": "SN-2026-000101",
+        "insurer": "nasr",
+        "product": "tiers-etendu",
+        "valid_from": "2026-06-01",
+        "valid_to": "2027-05-31",
+        "branch": "auto",
+        "plate": "6602BA00"
+      }
+    },
+    {
+      "name": "expirée",
+      "input": "eyJmIjoiMjAyNS0wMS0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI1LTAwMDEwMiIsInAiOiIxMjM0QUIwMCIsInQiOiIyMDI1LTEyLTMxIiwidiI6MX0.nC9thamLBdI029xYv9W2S-GWaIlp0167KgjJD3FLY4Jd5TRr3NFJJb87nejxG0yfmNGO_lMkye1K0YQW_g4OCQ",
+      "expected": {
+        "status": "expired",
+        "number": "SN-2025-000102",
+        "insurer": "nasr",
+        "product": "tiers-etendu",
+        "valid_from": "2025-01-01",
+        "valid_to": "2025-12-31",
+        "branch": "auto",
+        "plate": "1234AB00"
+      }
+    },
+    {
+      "name": "pas encore en vigueur",
+      "input": "eyJmIjoiMjAyNy0wMS0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwMyIsInAiOiI0NDU1Q0QwMCIsInQiOiIyMDI3LTEyLTMxIiwidiI6MX0.nauxxG3xEX_X9xSlyzOPPp4ySNf4mJ4obBqsvlWnl1hH5PtOzBunsISjvkPNDFAaP1Z23OpFWm5w7oO7R9s2BQ",
+      "expected": {
+        "status": "not_yet_valid",
+        "number": "SN-2026-000103",
+        "insurer": "nasr",
+        "product": "tiers-etendu",
+        "valid_from": "2027-01-01",
+        "valid_to": "2027-12-31",
+        "branch": "auto",
+        "plate": "4455CD00"
+      }
+    },
+    {
+      "name": "annulée",
+      "input": "eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwNCIsInAiOiI3Nzg4RUYwMCIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.xNl3h-FwCRZRRBmAS6qFLF5JPyHCLS6z-xmEIQHZwKmmBYyXvVud6tsnHs5dJSnfcswRP9FMhCTeDk7Pu5xqDQ",
+      "expected": {
+        "status": "revoked",
+        "number": "SN-2026-000104",
+        "insurer": "nasr",
+        "product": "tiers-etendu",
+        "valid_from": "2026-06-01",
+        "valid_to": "2027-05-31",
+        "branch": "auto",
+        "plate": "7788EF00"
+      }
+    },
+    {
+      "name": "falsifiée : un caractère de la signature",
+      "input": "eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwMSIsInAiOiI2NjAyQkEwMCIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.f6669HfcPuX2wtdDnnyXA18W26evKKo1NvJNqDo_m5Gr1Gy_RsqeYSYaQFXnOpnGZWt3CDBa__Y20WgBay79AA",
+      "expected": {
+        "status": "forged"
+      }
+    },
+    {
+      "name": "falsifiée : plaque modifiée",
+      "input": "eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwMSIsInAiOiI2NjAyQkEwMSIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.f6669HfcPuX2wtdDnnyXe18W26evKKo1NvJNqDo_m5Gr1Gy_RsqeYSYaQFXnOpnGZWt3CDBa__Y20WgBay79AA",
+      "expected": {
+        "status": "forged"
+      }
+    },
+    {
+      "name": "clé inconnue",
+      "input": "eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiIyNGY2ZWQ2YSIsIm4iOiJTTi0yMDI2LTAwMDEwNSIsInAiOiI5OTAwR0gwMCIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.i1B_c1xekJTPdczVfzOXF2PKkSmh2mVJ4zDPlidfNFr6RDL9njzn12kcnJF109sdlMfnjfNSC9opxasnmbl6Cg",
+      "expected": {
+        "status": "unknown_key"
+      }
+    },
+    {
+      "name": "voyage valable",
+      "input": "eyJiIjoidHJhdmVsIiwiZCI6WyJFUyIsIkZSIl0sImYiOiIyMDI2LTEyLTE1IiwiZyI6Im1vbmRlLWVudGllciIsImkiOiJtYXIiLCJrIjoiNTY0NzVhYTciLCJuIjoiU04tMjAyNi0wMDAxMDciLCJwcCI6IjU2NyIsInQiOiIyMDI3LTAxLTEwIiwidiI6MX0.M0kfTvQ78k4nYjsDbhYNENESTgd_kf6IpCmk6cS8fvpNQ7vQVPrHjVR_nxAEZN7fC6lZ8VoRYaRWtaAf0WgxDA",
+      "expected": {
+        "status": "valid",
+        "number": "SN-2026-000107",
+        "insurer": "mar",
+        "product": "monde-entier",
+        "valid_from": "2026-12-15",
+        "valid_to": "2027-01-10",
+        "branch": "travel",
+        "passport_end": "567",
+        "destinations": [
+          "ES",
+          "FR"
+        ]
+      }
+    },
+    {
+      "name": "adresse complète du QR code",
+      "input": "https://sanad-web.onrender.com/v/eyJmIjoiMjAyNi0wNi0wMSIsImciOiJ0aWVycy1ldGVuZHUiLCJpIjoibmFzciIsImsiOiI1NjQ3NWFhNyIsIm4iOiJTTi0yMDI2LTAwMDEwMSIsInAiOiI2NjAyQkEwMCIsInQiOiIyMDI3LTA1LTMxIiwidiI6MX0.f6669HfcPuX2wtdDnnyXe18W26evKKo1NvJNqDo_m5Gr1Gy_RsqeYSYaQFXnOpnGZWt3CDBa__Y20WgBay79AA",
+      "expected": {
+        "status": "valid",
+        "number": "SN-2026-000101",
+        "insurer": "nasr",
+        "product": "tiers-etendu",
+        "valid_from": "2026-06-01",
+        "valid_to": "2027-05-31",
+        "branch": "auto",
+        "plate": "6602BA00"
+      }
+    },
+    {
+      "name": "illisible",
+      "input": "pas-un-jeton",
+      "expected": {
+        "status": "forged"
+      }
+    }
+  ]
+}
