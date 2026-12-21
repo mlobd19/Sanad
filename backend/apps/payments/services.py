@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.accounts import selfie
 from apps.accounts.models import normalize_phone
 from apps.audit.models import record
+from apps.catalog.services import check_sellable
 from apps.notifications.service import notify
 from apps.policies.models import Order, Policy
 
@@ -40,6 +41,7 @@ def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: 
         raise ValidationError("Cette police n'attend pas de paiement.")
     from apps.policies.services import check_not_backdated
 
+    check_sellable(policy.product)  # vente réelle : compagnie partenaire et tarif officiel seulement
     check_not_backdated(policy)  # jamais d'effet rétroactif (auto : redatée à aujourd'hui ; voyage parti : refus)
     # Particuliers : identité vérifiée (registre national ou pièce validée) avant tout paiement.
     # Les commandes d'entreprise passent par initiate_order_payment (entreprise vérifiée NIF + RC).
@@ -86,6 +88,7 @@ def initiate_order_payment(member, order: Order, provider_name: str, payer_phone
     from apps.policies.services import check_not_backdated
 
     for policy in policies:
+        check_sellable(policy.product)
         check_not_backdated(policy)
     amount = sum(p.premium for p in policies)
     _check_ceiling(amount)

@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.accounts.storage import detect_document_type
 from apps.audit.models import record
 from apps.catalog.models import DEFAULT_DURATION, DURATIONS, Product
+from apps.catalog.services import sellable
 from apps.notifications.service import notify
 
 from . import travel
@@ -65,7 +66,7 @@ def build_quotes(customer, asset: InsuredAsset, branch=Product.Branch.AUTO, mont
         raise ValidationError(f"Attributs manquants : {', '.join(sorted(missing))}.")
     if asset.kind == InsuredAsset.Kind.VEHICLE:
         check_vehicle_usage(asset.attributes.get("usage"))
-    products = Product.objects.filter(branch=branch, is_active=True, insurer__is_active=True).prefetch_related(
+    products = sellable(Product.objects.filter(branch=branch, is_active=True, insurer__is_active=True)).prefetch_related(
         "factors"
     ).select_related("insurer")
     expires = timezone.now() + QUOTE_VALIDITY

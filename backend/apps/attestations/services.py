@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import record
+from apps.catalog.services import is_specimen
 from apps.policies.models import format_plate
 
 from . import signing
@@ -35,7 +36,8 @@ def issue_attestation(policy) -> Attestation:
         "k": signing.key_id(),
     }
     attestation = Attestation.objects.create(
-        policy=policy, number=number, payload=payload, token=signing.sign(payload)
+        policy=policy, number=number, payload=payload, token=signing.sign(payload),
+        specimen=is_specimen(policy.product.insurer),
     )
     record("attestation.issued", attestation, number=number)
     return attestation
@@ -65,7 +67,8 @@ def issue_travel_attestations(policy) -> list[Attestation]:
             "k": signing.key_id(),
         }
         attestation = Attestation.objects.create(
-            policy=policy, traveler=traveler, number=number, payload=payload, token=signing.sign(payload)
+            policy=policy, traveler=traveler, number=number, payload=payload, token=signing.sign(payload),
+            specimen=is_specimen(policy.product.insurer),
         )
         record("attestation.issued", attestation, number=number, traveler=traveler.pk)
         issued.append(attestation)
@@ -209,5 +212,5 @@ def attestation_pdf(attestation: Attestation, actor=None) -> bytes:
         raise AttestationRevoked("Cette attestation a été révoquée : elle ne peut plus être téléchargée.")
     record("attestation.pdf_downloaded", attestation, actor=actor)
     if attestation.traveler_id:
-        return render_travel(attestation, specimen=settings.ATTESTATION_SPECIMEN)
-    return render(attestation, specimen=settings.ATTESTATION_SPECIMEN)
+        return render_travel(attestation, specimen=attestation.specimen)
+    return render(attestation, specimen=attestation.specimen)

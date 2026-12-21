@@ -326,8 +326,7 @@ def test_public_verification_masks_traveler_data(customer_client, auto_insurer):
     assert "Passport" in page and att.traveler.passport_number not in page
 
 
-def test_travel_pdf_is_trilingual_specimen_without_premium(customer_client, auto_insurer, settings):
-    settings.ATTESTATION_SPECIMEN = True
+def test_travel_pdf_is_trilingual_specimen_without_premium(customer_client, auto_insurer):
     policy = active_trip_policy(customer_client, auto_insurer)
     att = policy.attestations.get()
     pdf = attestation_pdf(att)

@@ -24,6 +24,7 @@ from django.utils import timezone
 from apps.accounts import identity
 from apps.audit.models import record
 from apps.catalog.models import TRAVEL_MAX_DAYS, Product
+from apps.catalog.services import sellable
 
 from .models import InsuredAsset, Policy, Quote, Traveler, Trip
 
@@ -254,7 +255,7 @@ def build_travel_quotes(user, trip: Trip) -> list[Quote]:
         raise ValidationError(f"Un contrat voyage couvre déjà {covered[0]} sur ces dates.",
                               code="traveler_overlap")
     ages = [t.age_on(trip.departure_on) for t in travelers]
-    products = Product.objects.filter(branch=Product.Branch.TRAVEL, is_active=True, insurer__is_active=True) \
+    products = sellable(Product.objects.filter(branch=Product.Branch.TRAVEL, is_active=True, insurer__is_active=True)) \
         .select_related("insurer").prefetch_related("factors")
     expires = timezone.now() + timedelta(hours=QUOTE_VALIDITY_HOURS)
     quotes = []

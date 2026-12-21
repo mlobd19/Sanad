@@ -278,6 +278,11 @@ Prix publics de Render relevés en décembre 2026, hors bande passante suppléme
 (plans payants, disque, pré-déploiement, réseau privé avec `NUM_PROXIES=1`, worker). Au pilote, l'image Docker
 tourne sous l'utilisateur `app` : vérifier qu'il peut écrire sur le disque monté (`/app/data`).
 
+Au pilote (sans DEMO_MODE), seules les compagnies dont la case **« partenariat signé »** est cochée au back-office
+(fiche compagnie), et seulement leurs formules au **tarif officiel** (case « tarif indicatif » décochée), sont
+proposées et payables. Leurs attestations ne portent plus « SPÉCIMEN ». Ne cocher la case qu'une fois la
+convention signée.
+
 ## 11. Essayer la démo en local, comme en ligne
 
 Sans DEBUG, avec DEMO_MODE et PostgreSQL (Docker Desktop requis) :

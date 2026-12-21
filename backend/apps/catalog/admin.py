@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
+from apps.audit.models import record
 from apps.backoffice.ui import mru
 
 from .logos import LOGO_MAX_BYTES, clear_logo, logo_url, read_logo, set_logo
@@ -47,14 +48,17 @@ class InsurerAdminForm(forms.ModelForm):
 @admin.register(Insurer)
 class InsurerAdmin(admin.ModelAdmin):
     form = InsurerAdminForm
-    list_display = ("name", "logo_thumb", "legal_name", "integration", "rate_display", "auto_validate", "is_active")
+    list_display = ("name", "logo_thumb", "legal_name", "partnership_signed", "integration", "rate_display",
+                    "auto_validate", "is_active")
     prepopulated_fields = {"slug": ("name",)}
     readonly_fields = ("logo_large",)
     fields = ("name", "legal_name", "slug", "logo_large", "logo_upload", "logo_remove", "contact_email",
-              "assistance_phone", "integration", "commission_rate", "auto_validate", "is_active")
+              "assistance_phone", "partnership_signed", "integration", "commission_rate", "auto_validate", "is_active")
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
+        if "partnership_signed" in form.changed_data or (not change and obj.partnership_signed):
+            record("insurer.partnership_changed", obj, actor=request.user, signed=obj.partnership_signed)
         if getattr(form, "logo_data", None):
             set_logo(obj, form.logo_data, actor=request.user)  # audit « insurer.logo_updated »
         elif form.cleaned_data.get("logo_remove") and obj.logo_type:

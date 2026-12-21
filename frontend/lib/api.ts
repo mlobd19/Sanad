@@ -46,6 +46,7 @@ function errorCode(data: unknown): string {
 const TRANSLATED_CODES: Partial<Record<string, Key>> = {
   demo_phone_only: "demoPhoneOnly",
   travel_departed: "travelDeparted", // paiement d'un voyage dont le départ est passé (particulier ou entreprise)
+  product_not_sellable: "productNotSellable", // compagnie non partenaire ou tarif indicatif, hors démonstration
 };
 
 function firstMessage(data: unknown): string {

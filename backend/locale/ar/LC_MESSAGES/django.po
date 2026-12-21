@@ -1817,3 +1817,12 @@ msgstr "صدر في"
 
 msgid "émis par"
 msgstr "أصدره"
+
+msgid "partenariat signé"
+msgstr "شراكة موقّعة"
+
+msgid "À cocher seulement une fois la convention signée : ses attestations ne portent plus la mention « SPÉCIMEN » et ses formules au tarif officiel peuvent être vendues (hors démonstration)."
+msgstr "لا تُحدَّد إلا بعد توقيع الاتفاقية: لا تحمل شهاداتها بعد ذلك عبارة « نموذج »، ويمكن بيع صيغها بالتعرفة الرسمية (خارج العرض التجريبي)."
+
+msgid "spécimen"
+msgstr "نموذج"

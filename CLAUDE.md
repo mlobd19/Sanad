@@ -116,7 +116,7 @@ compile_translations` ; sinon le test des traductions échoue.
     PDF bilingue de l'auto (`pdf.py`, fpdf2 + HarfBuzz
     pour l'arabe ; symbole arche et élan en tête, vectoriel, `logo.py` : fpdf2 ne lit pas
     les masques, la coupure passe par un `clipPath` ; mention « SPÉCIMEN »
-    tant que `ATTESTATION_SPECIMEN` est vrai ; le ZIP des attestations d'une flotte passe par le même rendu)
+    selon `Attestation.specimen`, décidé à l'émission puis figé (voir « Partenariat signé ») ; le ZIP des attestations d'une flotte passe par le même rendu)
   - `notifications` : SMS (et e-mail) derrière une interface, modèles FR + AR.
     **Tous les messages aux clients partent par SMS**, jamais par WhatsApp
     (attestation, refus, sinistres, rappels de renouvellement).
@@ -450,6 +450,14 @@ assureur (pas dans `lib/screens.ts`, ni `useSpace`).
   `accounts/storage.py`), type vérifié sur le contenu, jamais d'URL publique ;
   ouvertes seulement au back-office, chaque consultation journalisée.
 - Vérification publique : données personnelles **masquées**.
+- **Partenariat signé** (`Insurer.partnership_signed`, case du back-office, audit « insurer.partnership_changed » ;
+  `catalog/services.py`, audit § 9.2) : mention « SPÉCIMEN » décidée **par attestation à l'émission**
+  (`Attestation.specimen` = DEMO_MODE ou compagnie non partenaire), figée ensuite (la fin d'un partenariat ne change
+  pas une attestation émise pendant celui-ci). **Vraie vente** (`settings.REAL_SALES` : ni DEBUG ni DEMO_MODE, fixé
+  au démarrage ; les tests le règlent eux-mêmes) : seules les formules d'une compagnie partenaire **et** au tarif
+  officiel (pas `is_indicative`) sont proposées au devis (`sellable`) et payables (`check_sellable`, particuliers et
+  commandes ; 400 `product_not_sellable`, traduit par `lib/api.ts`). Développement et démonstration : tout le
+  catalogue. Plus de réglage `ATTESTATION_SPECIMEN`.
 - Attestation PDF : jamais de prime dessus ; mention « SPÉCIMEN » obligatoire
   tant qu'aucun partenariat n'est signé avec la compagnie.
 

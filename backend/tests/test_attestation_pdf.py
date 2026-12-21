@@ -63,10 +63,12 @@ def test_customer_downloads_bilingual_pdf(customer_client, attestation):
     assert AuditEvent.objects.filter(action="attestation.pdf_downloaded").exists()
 
 
-def test_pdf_carries_specimen_mention_by_default(customer_client, attestation, settings):
+def test_pdf_carries_specimen_mention_by_default(customer_client, attestation):
+    assert attestation.specimen  # compagnie sans partenariat signé
     assert "SPÉCIMEN" in pdf_text(customer_client.get(f"/api/attestations/{attestation.id}/pdf").content)
 
-    settings.ATTESTATION_SPECIMEN = False
+    attestation.specimen = False  # émise pendant un partenariat signé
+    attestation.save(update_fields=["specimen"])
     assert "SPÉCIMEN" not in pdf_text(customer_client.get(f"/api/attestations/{attestation.id}/pdf").content)
 
 

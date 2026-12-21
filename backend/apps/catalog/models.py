@@ -57,6 +57,11 @@ class Insurer(models.Model):
     auto_validate = models.BooleanField(
         default=False, help_text=_("Si vrai, la police est activée dès le paiement confirmé (assureurs en API)."), verbose_name=_("validation automatique")
     )
+    partnership_signed = models.BooleanField(
+        default=False, verbose_name=_("partenariat signé"),
+        help_text=_("À cocher seulement une fois la convention signée : ses attestations ne portent plus la mention "
+                    "« SPÉCIMEN » et ses formules au tarif officiel peuvent être vendues (hors démonstration)."),
+    )
     is_active = models.BooleanField(default=True, verbose_name=_("active"))
 
     class Meta:

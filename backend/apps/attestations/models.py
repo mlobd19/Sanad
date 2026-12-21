@@ -24,6 +24,8 @@ class Attestation(models.Model):
     issued_at = models.DateTimeField(auto_now_add=True, verbose_name=_("émise le"))
     revoked_at = models.DateTimeField(null=True, blank=True, verbose_name=_("révoquée le"))
     revoked_reason = models.CharField(max_length=255, blank=True, verbose_name=_("motif de révocation"))
+    # Mention « SPÉCIMEN » du PDF, décidée à l'émission (catalog.services.is_specimen) puis figée.
+    specimen = models.BooleanField(default=True, verbose_name=_("spécimen"))
 
     class Meta:
         verbose_name = _("attestation")

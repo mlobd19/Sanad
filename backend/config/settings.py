@@ -255,8 +255,10 @@ ATTESTATION_SIGNING_KEY = env("ATTESTATION_SIGNING_KEY", "")
 ATTESTATION_PREVIOUS_PUBLIC_KEYS = [k.strip() for k in env("ATTESTATION_PREVIOUS_PUBLIC_KEYS", "").split(",") if k.strip()]
 ATTESTATION_VERIFY_BASE_URL = env("ATTESTATION_VERIFY_BASE_URL", "http://localhost:8000/v/")
 ATTESTATION_NUMBER_PREFIX = env("ATTESTATION_NUMBER_PREFIX", "SN")
-# Tant qu'aucun partenariat n'est signé, le PDF porte la mention « SPÉCIMEN, sans valeur d'assurance ».
-ATTESTATION_SPECIMEN = env_bool("ATTESTATION_SPECIMEN", True)
+# Mention « SPÉCIMEN » du PDF : par compagnie (Insurer.partnership_signed, catalog/services.py), plus de réglage.
+# Vraie vente (ni DEBUG ni DEMO_MODE, fixé au démarrage) : seules les formules d'une compagnie partenaire, au tarif
+# officiel, sont proposées et payables. Développement et démonstration : tout le catalogue (primes « Indicatif »).
+REAL_SALES = not DEBUG and not DEMO_MODE
 
 # Fournisseurs de paiement actifs. "simulated" n'existe que hors production.
 PAYMENT_PROVIDERS = [p for p in env("PAYMENT_PROVIDERS", "simulated").split(",") if p]

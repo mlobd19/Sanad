@@ -66,8 +66,6 @@ services:
         generateValue: true
       - key: IDENTITY_PROVIDER
         value: simulated
-      - key: ATTESTATION_SPECIMEN
-        value: "true"
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "true"          # pas de worker : les tâches demandées tournent tout de suite, dans la requête
       - key: WEB_CONCURRENCY
