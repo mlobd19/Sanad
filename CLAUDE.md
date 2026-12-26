@@ -327,14 +327,16 @@ assureur (pas dans `lib/screens.ts`, ni `useSpace`).
   eux, code fixe `DEMO_OTP_CODE` (6 chiffres, ni suite ni répétition, obligatoire en démo en ligne, **interdit
   hors DEMO_MODE**), jamais affiché : le porteur le donne aux invités. En local (DEBUG), tous les numéros.
 - Tests : `config/settings_test.py` (DEBUG, sans démo ni `.env` local).
-- **Hébergement de la démo : Render, offre gratuite** (`render.yaml`, mode d'emploi dans `DEPLOIEMENT.md`) :
-  `sanad-web` (Next.js) et `sanad-api` (Django, Docker) publics, Postgres gratuit (expire après 30 jours : à
-  recréer chaque mois), pas de worker Celery (bloc commenté), plans payants du pilote en commentaire.
+- **Hébergement de la démo : Render** (`render.yaml`, mode d'emploi dans `DEPLOIEMENT.md`) : `sanad-web`
+  (Next.js) et `sanad-api` (Django, Docker) publics, en offre **Starter** (≈ 7 $ / mois chacun) : **toujours
+  allumés, plus de mise en veille** ni de réveil d'une minute ; Postgres **gratuit** (expire après 30 jours : à
+  recréer chaque mois), pas de worker Celery (bloc commenté), reste du pilote en commentaire (disque, réseau
+  privé, base payante, worker).
   `BACKEND_URL` = adresse https de Django, **lue au build** (rewrites figés ; `next.config.ts` refuse un build
   Render sans elle) ; `RENDER_EXTERNAL_HOSTNAME` ajouté à `ALLOWED_HOSTS`. Image : traductions et
   `collectstatic` (WhiteNoise, manifeste) à la construction ; `render-start.sh` : `migrate`, `seed_demo` (DEMO_MODE,
   idempotent, test), gunicorn sur `$PORT`. `/api/health` répondue avant le contrôle du Host
-  (`config/middleware.py`). Fichiers déposés éphémères (perdus à chaque mise en veille) : `logo_url` renvoie
+  (`config/middleware.py`). Fichiers déposés éphémères (perdus à chaque redémarrage ou déploiement, faute de disque) : `logo_url` renvoie
   `None` pour un logo disparu, `/media/` servi par Django en démo (logos seulement). Démo jamais référencée
   (`X-Robots-Tag`, `app/robots.ts`, métadonnées). `docker-compose.demo.yml` : la même démo en local.
 - Codes SMS : 5 par numéro et par heure, tous parcours confondus
@@ -342,7 +344,7 @@ assureur (pas dans `lib/screens.ts`, ni `useSpace`).
   protection principale. Par adresse IP : 60 par heure (`OTP_THROTTLE_RATE`), car
   une adresse d'opérateur mobile est partagée. `NUM_PROXIES` = relais de
   confiance devant Django, **obligatoire et explicite en production**. Next.js relaie `X-Forwarded-For` sans rien
-  ajouter ; chaque passage par Render ajoute une adresse : démo gratuite (téléphone → Render → Next.js → Render
+  ajouter ; chaque passage par Render ajoute une adresse : démo (téléphone → Render → Next.js → Render
   → Django) **2** (test `test_ip_limits_apply_to_the_phone_not_to_nextjs`), Django sur réseau privé 1.
 - **Surveillance** : Sentry si `SENTRY_DSN` (`config/monitoring.py`,
   `data_collection` : aucune donnée personnelle) ; alertes e-mail toutes les
@@ -545,7 +547,7 @@ attestations (impression) et vérification publique `/v/`.
 2. Adaptateur ANRPTS réel pour l'eID Houwiyeti (`verify_eid`, dès réception de
    la documentation ; il doit renvoyer la photo d'identité, sans quoi le contrôle des selfies est impossible ;
    déclaration de sinistre et sinistres de flotte faits)
-3. Mise en ligne : **démo prête** (Render gratuit, `render.yaml`, `DEPLOIEMENT.md`) ; reste le pilote
+3. Mise en ligne : **démo prête** (Render, services Starter, base gratuite, `render.yaml`, `DEPLOIEMENT.md`) ; reste le pilote
    (offre payante : disque persistant, réseau privé, worker Celery)
 4. Vraies intégrations : Bankily / Masrvi / Sedad (API marchandes),
    fournisseur SMS, envoi d'emails (SMTP)

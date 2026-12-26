@@ -1,9 +1,10 @@
-# Blueprint Render : DÉMONSTRATION de Sanad (DEMO_MODE), offre GRATUITE. Ce n'est pas la production :
-# identité simulée, paiement simulé, attestations « SPÉCIMEN », aucun SMS ni e-mail envoyé.
-# Mode d'emploi, variables à saisir et limites de l'offre gratuite : DEPLOIEMENT.md.
+# Blueprint Render : DÉMONSTRATION de Sanad (DEMO_MODE). Services web en offre Starter (toujours allumés, plus
+# de mise en veille), base PostgreSQL gratuite. Ce n'est pas la production : identité simulée, paiement simulé,
+# attestations « SPÉCIMEN », aucun SMS ni e-mail envoyé.
+# Mode d'emploi, variables à saisir et limites restantes : DEPLOIEMENT.md.
 #
 # Chemin d'une requête : téléphone → Render → sanad-web (Next.js) → Render → sanad-api (Django).
-# L'offre gratuite n'a pas de réseau privé entre services : Next.js appelle Django par son adresse publique.
+# Django reste public (pas encore de réseau privé, prévu au pilote) : Next.js l'appelle par son adresse publique.
 #
 # Valeurs secrètes ou propres à l'installation (adresses des services) : `sync: false` (saisies dans Render,
 # jamais dans le dépôt, jamais écrasées par une synchronisation du Blueprint) ou
@@ -14,12 +15,12 @@ services:
   - type: web
     name: sanad-api
     runtime: docker
-    plan: free
+    plan: starter              # toujours allumé (≈ 7 $ / mois) : plus de mise en veille ni de réveil d'une minute
     region: frankfurt          # le plus proche de Nouakchott parmi les régions Render
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
-    # Démarrage : render-start.sh (migrate, seed_demo, gunicorn). Pas de commande de pré-déploiement sur
-    # l'offre gratuite ; traductions et fichiers statiques sont construits dans l'image.
+    # Démarrage : render-start.sh (migrate, seed_demo, gunicorn), à chaque déploiement ou redémarrage ;
+    # traductions et fichiers statiques sont construits dans l'image. Commande de pré-déploiement : au pilote.
     healthCheckPath: /api/health
     autoDeploy: false          # déploiement à la main : un push sur main ne change pas la démo en pleine réunion
     envVars:
@@ -69,13 +70,13 @@ services:
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "true"          # pas de worker : les tâches demandées tournent tout de suite, dans la requête
       - key: WEB_CONCURRENCY
-        value: "2"             # 512 Mo sur l'offre gratuite
+        value: "2"             # 512 Mo sur l'offre Starter
 
   # --- Next.js : l'app (particuliers, /entreprise, /assureur) et le relais vers Django -------------------
   - type: web
     name: sanad-web
     runtime: node
-    plan: free
+    plan: starter              # toujours allumé (≈ 7 $ / mois)
     region: frankfurt
     rootDir: frontend
     buildCommand: npm ci && npx next build
@@ -92,7 +93,7 @@ services:
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
 
-  # --- Celery (worker + beat) : désactivé pour la démo (aucune offre gratuite pour les workers) ------------
+  # --- Celery (worker + beat) : désactivé pour la démo (un worker est payant, à ajouter au pilote) ----------
   # Sans lui, ne tournent pas : nettoyage quotidien des connexions expirées (purge_expired_tokens, lançable à
   # la main), alertes à l'équipe toutes les 15 min (paiements en attente, envois en échec, NNI consultés),
   # passage des contrats échus à « expiré » (00 h 05) et rappels de renouvellement (9 h).
@@ -118,16 +119,15 @@ services:
 
 databases:
   - name: sanad-db
-    plan: free                 # expire 30 jours après sa création : à recréer chaque mois (DEPLOIEMENT.md)
+    plan: free                 # gardée gratuite : expire 30 jours après sa création, à recréer chaque mois (DEPLOIEMENT.md)
     region: frankfurt
     databaseName: sanad
     user: sanad
     postgresMajorVersion: "17"
 
-# --- Pilote (offre payante), à activer le moment venu -----------------------------------------------------
-# sanad-api  : plan: starter (toujours allumé), disque persistant pour les photos, selfies et pièces NIF / RC,
-#              commande de pré-déploiement, réseau privé (Django n'est plus public : type pserv) :
-#   plan: starter
+# --- Pilote, à activer le moment venu (sanad-api et sanad-web sont déjà en Starter) -----------------------
+# sanad-api  : disque persistant pour les photos, selfies et pièces NIF / RC, commande de pré-déploiement,
+#              réseau privé (Django n'est plus public : type pserv) :
 #   preDeployCommand: python manage.py migrate --noinput
 #   disk:
 #     name: sanad-fichiers
@@ -135,7 +135,7 @@ databases:
 #     sizeGB: 5
 #   envVars: MEDIA_ROOT=/app/data/media, PRIVATE_MEDIA_ROOT=/app/data/private, NUM_PROXIES=1 (un seul passage
 #            chez Render une fois Django sur le réseau privé ; à revérifier, DEPLOIEMENT.md)
-# sanad-web  : plan: starter ; BACKEND_URL=http://<hostport privé de sanad-api>
+# sanad-web  : BACKEND_URL=http://<hostport privé de sanad-api>
 # sanad-db   : plan: basic-256mb (sauvegardes, pas d'expiration)
 # sanad-worker et sanad-redis : décommenter le bloc Celery ci-dessus.
 # Et hors DEMO_MODE : vrais SMS, SMTP, paiements et ANRPTS (config/production.py le vérifie).

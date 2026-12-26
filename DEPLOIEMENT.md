@@ -1,4 +1,4 @@
-# Mise en ligne de la démo Sanad (Render, offre gratuite)
+# Mise en ligne de la démo Sanad (Render : services Starter, base gratuite)
 
 Un lien public de **démonstration** à montrer à la BCM et aux compagnies. Ce n'est **pas** la production :
 
@@ -19,41 +19,39 @@ téléphone ──https──▶ Render ──▶ sanad-web (Next.js) ──http
 
 | Service | Rôle | Offre |
 |---|---|---|
-| `sanad-web` | l'app (particuliers, `/entreprise`, `/assureur`) ; relaie `/api`, `/admin`, `/v`, `/media`, `/static` vers Django | web, gratuit |
-| `sanad-api` | Django : API, back-office, vérification publique `/v/` | web (Docker), gratuit |
+| `sanad-web` | l'app (particuliers, `/entreprise`, `/assureur`) ; relaie `/api`, `/admin`, `/v`, `/media`, `/static` vers Django | web, **Starter** (toujours allumé) |
+| `sanad-api` | Django : API, back-office, vérification publique `/v/` | web (Docker), **Starter** (toujours allumé) |
 | `sanad-db` | PostgreSQL 17 | gratuit, **expire après 30 jours** |
 | `sanad-worker` | Celery (worker + beat) | **désactivé** (commenté dans `render.yaml`) |
 
 Tout est décrit dans [`render.yaml`](render.yaml) (Blueprint), à la racine du dépôt.
 
-### Limites de l'offre gratuite (à connaître avant une démonstration)
+### Limites à connaître avant une démonstration
 
-- **Mise en veille** : un service sans visite pendant 15 minutes s'arrête. La visite suivante le réveille
-  en une minute environ, et Django refait alors `migrate` et `seed_demo`. **Ouvrez le lien deux minutes
-  avant la réunion** et passez une fois sur la connexion (cela réveille aussi Django).
+- **Toujours allumés** : `sanad-web` et `sanad-api` sont en offre **Starter** (≈ 7 $ / mois chacun). Plus de
+  mise en veille après 15 minutes sans visite ni de réveil d'une minute : le lien répond tout de suite, à
+  n'importe quelle heure. Django ne refait `migrate` et `seed_demo` qu'à un déploiement ou un redémarrage.
 - **Fichiers éphémères** : sans disque persistant, `MEDIA_ROOT` et `PRIVATE_MEDIA_ROOT` sont dans le
   conteneur. **Les photos de sinistre, les selfies et les pièces NIF / RC disparaissent à chaque
-  redémarrage** (mise en veille comprise) ou déploiement. Les lignes restent en base : le back-office affiche
+  redémarrage** ou déploiement (plus de mise en veille, mais Render peut redémarrer un service). Les lignes restent en base : le back-office affiche
   « introuvable » (404) pour ces fichiers. `reset_demo` (§ 6) remet tout à plat. Les **logos des compagnies**,
   eux, sont enregistrés dans la base (§ 8) : ils survivent aux redémarrages, pas à une nouvelle base.
 - **Base gratuite** : 1 Go, aucune sauvegarde, une seule base gratuite par espace de travail, et elle **expire
   30 jours après sa création** (puis 14 jours de grâce avant suppression) : à recréer chaque mois (§ 7).
-- **750 heures gratuites par mois** pour tout l'espace de travail. Deux services qui dorment la plupart du
-  temps n'en consomment qu'une petite partie ; s'ils étaient épuisés, Render suspendrait la démo jusqu'au
-  1er du mois.
-- **Pas de worker Celery** : ne tournent pas le nettoyage quotidien des connexions expirées, les alertes à
+- **Pas de worker Celery** (payant, prévu au pilote) : ne tournent pas le nettoyage quotidien des connexions expirées, les alertes à
   l'équipe toutes les 15 min (paiements en attente, envois en échec, consultations de NNI), le passage des
   contrats échus à « expiré » ni les rappels de renouvellement. Les tâches lancées par une action (envoi,
   etc.) tournent quand même, tout de suite (`CELERY_TASK_ALWAYS_EAGER=true`).
-- **Pas de terminal (Shell)** sur l'offre gratuite : les commandes d'administration se lancent depuis votre
-  Mac sur la base en ligne (§ 6).
+- **Commandes d'administration** : elles se lancent depuis votre Mac sur la base en ligne (§ 6). Les services
+  Starter ont aussi un terminal (onglet **Shell** de `sanad-api` dans Render).
 
 ## 2. Créer le compte Render
 
 1. Créez un compte sur <https://render.com> (connexion avec GitHub, c'est le plus simple).
 2. Autorisez Render à lire le dépôt privé `mlobd19/Sanad` (GitHub › Settings › Applications › Render :
    « Only select repositories » → Sanad).
-3. Aucune carte bancaire n'est demandée pour l'offre gratuite.
+3. Les services Starter sont payants : une carte bancaire est enregistrée dans Render (Billing). La base reste
+   gratuite.
 
 ## 3. Créer la démo avec le Blueprint
 
@@ -174,7 +172,8 @@ Téléphone perdu (sans remise à zéro) : `reset_totp` depuis votre Mac, comme 
 
 ## 6. Remettre la démo à zéro (`reset_demo`)
 
-Pas de terminal sur l'offre gratuite : la commande tourne sur votre Mac et agit sur la base en ligne.
+La commande tourne sur votre Mac et agit sur la base en ligne (ou dans l'onglet **Shell** de `sanad-api`,
+avec `python manage.py reset_demo …`).
 
 1. Render › `sanad-db` › **Connect** › copiez l'**External Database URL**.
 2. Sur le Mac :
@@ -218,8 +217,8 @@ agenda). Pour repartir :
 Les fichiers officiels restent **hors dépôt** : `backend/logos/` (logos des compagnies) et
 `frontend/public/partners/` (logo Houwiyeti). Render ne les a donc pas.
 
-**Logos des compagnies : enregistrés dans la base**, pas sur le disque (éphémère sur l'offre gratuite). Ils
-survivent aux mises en veille et aux déploiements, mais **pas à une nouvelle base** : à redéposer après chaque
+**Logos des compagnies : enregistrés dans la base**, pas sur le disque (éphémère, faute de disque persistant). Ils
+survivent aux redémarrages et aux déploiements, mais **pas à une nouvelle base** : à redéposer après chaque
 recréation (§ 7) et après `reset_demo` lancé sans `--logos logos/` (§ 6). Sans logo, l'app affiche le sigle de
 la compagnie (NASR, MAR…).
 
@@ -261,7 +260,7 @@ adresse à la vôtre (cherchez « mon adresse IP »). Règle : `NUM_PROXIES` = n
 (comprise) jusqu'à la fin. Si Render en ajoutait davantage, corrigez `NUM_PROXIES` dans `render.yaml` et dans
 le test.
 
-Limite connue de l'offre gratuite : Django est public, donc quelqu'un qui l'appelle **directement** (sans passer
+Limite connue tant que Django est public (pas encore de réseau privé), donc quelqu'un qui l'appelle **directement** (sans passer
 par Next.js) avec un `X-Forwarded-For` inventé choisit l'adresse retenue pour les limites par IP. Les limites
 par numéro (5 codes SMS par heure) et par compte restent entières, et aucun SMS ne part en démonstration. Au
 pilote, Django passe sur le réseau privé (non joignable d'Internet) et ce contournement disparaît.
@@ -270,7 +269,7 @@ pilote, Django passe sur le réseau privé (non joignable d'Internet) et ce cont
 
 | Configuration | Services | Coût |
 |---|---|---|
-| **Démo (actuelle)** | 2 services web Free, Postgres Free | **0 $** (limites ci-dessus) |
+| **Démo (actuelle)** | `sanad-api` Starter 7 $, `sanad-web` Starter 7 $, Postgres Free | **≈ 14 $ / mois** (limites ci-dessus) |
 | **Pilote** | `sanad-api` Starter 7 $, `sanad-web` Starter 7 $, Postgres Basic-256mb 6 $ (+ stockage ≈ 0,30 $/Go), disque 5 Go 1,25 $, worker Celery Starter 7 $, Key Value (Redis) Starter ≈ 10 $ | **≈ 40 $ / mois** |
 
 Prix publics de Render relevés en décembre 2026, hors bande passante supplémentaire : à revérifier sur
