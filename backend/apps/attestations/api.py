@@ -64,7 +64,7 @@ class VerifyRevokedView(APIView):
         try:
             since = offline.parse_since(request.query_params.get("since"))
         except ValueError:
-            return Response({"detail": "since : horodatage ISO 8601 attendu."}, status=400)
+            return Response({"detail": "since : horodatage ISO 8601 attendu.", "code": "invalid"}, status=400)
         return _cached(Response({"document": offline.revoked_document(since)}), 60)
 
 
@@ -101,9 +101,9 @@ class AttestationPdfView(APIView):
             att = attestation_for(request.user, attestation_id)
             pdf = attestation_pdf(att, actor=request.user)
         except Attestation.DoesNotExist:
-            return Response({"detail": "Attestation introuvable."}, status=404)
+            return Response({"detail": "Attestation introuvable.", "code": "not_found"}, status=404)
         except AttestationRevoked as exc:
-            return Response({"detail": exc.messages[0]}, status=410)
+            return Response({"detail": exc.messages[0], "code": "attestation_revoked"}, status=410)
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="attestation-{att.number}.pdf"'
         return response

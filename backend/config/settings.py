@@ -167,6 +167,8 @@ PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT") or BASE_DIR / "private_media
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
+    # Tout refus porte un code, traduit par l'app en français et en arabe (config/api_errors.py).
+    "EXCEPTION_HANDLER": "config.api_errors.exception_handler",
     # Un jeton par appareil, à durée de vie limitée (apps/accounts/tokens.py) ; 401 quand il expire.
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.tokens.ExpiringTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],

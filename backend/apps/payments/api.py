@@ -51,13 +51,13 @@ class CallbackView(APIView):
         except ValueError:
             announced = 0
         if announced > CALLBACK_MAX_BYTES:  # refusé avant de lire le contenu, sans trace
-            return Response({"detail": "Callback refusé."}, status=413)
+            return Response({"detail": "Callback refusé.", "code": "callback_refused"}, status=413)
         try:
             outcome = handle_callback(provider, request.body, request.headers)
         except CallbackTooLarge:
-            return Response({"detail": "Callback refusé."}, status=413)
+            return Response({"detail": "Callback refusé.", "code": "callback_refused"}, status=413)
         except (KeyError, InvalidCallback):
-            return Response({"detail": "Callback refusé."}, status=400)
+            return Response({"detail": "Callback refusé.", "code": "callback_refused"}, status=400)
         return Response({"outcome": outcome})
 
 

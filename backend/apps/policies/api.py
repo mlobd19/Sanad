@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.storage import private_file_response
+from config.api_errors import error_response
 from apps.attestations.models import Attestation
 from apps.audit.models import record
 
@@ -25,11 +26,7 @@ def django_errors(fn):
         try:
             return fn(*args, **kwargs)
         except DjangoValidationError as exc:
-            body = {"detail": exc.messages[0]}
-            code = getattr(exc, "error_list", [None])[0]
-            if code is not None and code.code:
-                body["code"] = code.code  # traduit par l'app (ex. kyc_required)
-            return Response(body, status=400)
+            return error_response(exc)  # code traduit par l'app (ex. kyc_required)
         except DjangoPermissionDenied as exc:
             raise PermissionDenied(str(exc)) from exc
 
@@ -51,15 +48,15 @@ class AssetSerializer(serializers.ModelSerializer):
     def validate_reference(self, value):
         plate = normalize_plate(value)
         if not plate:
-            raise serializers.ValidationError("Indiquez l'immatriculation.")
+            raise serializers.ValidationError("Indiquez l'immatriculation.", code="plate_invalid")
         return plate
 
     def validate_attributes(self, value):
         if not isinstance(value, dict):
-            raise serializers.ValidationError("Objet attendu.")
+            raise serializers.ValidationError("Objet attendu.", code="invalid")
         # Personnel ou commercial ; « taxi » n'existe plus. Un usage absent est signalé au devis.
         if "usage" in value and value["usage"] not in VehicleUsage.values:
-            raise serializers.ValidationError(services.USAGE_ERROR)
+            raise serializers.ValidationError(services.USAGE_ERROR, code="invalid_usage")
         return value
 
 
@@ -238,7 +235,7 @@ class RegistrationScanView(APIView):
         try:
             fields = services.scan_registration_card(request.user, request.FILES.get("image"))
         except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+            return error_response(exc)
         except registration_scan.ScanUnavailable:
             return Response({"detail": "La lecture automatique n'est pas disponible.", "code": "unavailable"},
                             status=503)
@@ -302,7 +299,7 @@ class ClaimSerializer(serializers.ModelSerializer):
 
 
 def claim_error(exc: DjangoValidationError) -> Response:
-    return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+    return error_response(exc)
 
 
 def truthy(value) -> bool:
@@ -337,7 +334,7 @@ class ClaimView(APIView):
 
 def trip_error(exc: DjangoValidationError) -> Response:
     """Erreur métier avec son code, traduit par l'app (français / arabe)."""
-    return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+    return error_response(exc)
 
 
 class TripViews:
@@ -513,7 +510,7 @@ class InsurerDecisionView(APIView):
     @django_errors
     def post(self, request, policy_id, decision):
         if decision not in ("validate", "refuse"):
-            return Response({"detail": "Décision inconnue."}, status=404)
+            return Response({"detail": "Décision inconnue.", "code": "not_found"}, status=404)
         try:
             policy = services.insurer_policy(request.user, policy_id)
         except Policy.DoesNotExist:
@@ -569,7 +566,7 @@ class InsurerClaimActionView(APIView):
     @django_errors
     def post(self, request, claim_id, action):
         if action not in ("take", "close"):
-            return Response({"detail": "Action inconnue."}, status=404)
+            return Response({"detail": "Action inconnue.", "code": "not_found"}, status=404)
         try:
             claim = services.insurer_claim(request.user, claim_id)
         except Claim.DoesNotExist:

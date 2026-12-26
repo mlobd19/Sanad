@@ -38,7 +38,7 @@ def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: 
     if policy.customer_id != customer.pk:
         raise PermissionDenied("Cette police n'appartient pas à ce client.")
     if policy.status != Policy.Status.DRAFT:
-        raise ValidationError("Cette police n'attend pas de paiement.")
+        raise ValidationError("Cette police n'attend pas de paiement.", code="not_awaiting_payment")
     from apps.policies.services import check_not_backdated
 
     check_sellable(policy.product)  # vente réelle : compagnie partenaire et tarif officiel seulement
@@ -54,7 +54,7 @@ def initiate_payment(customer, policy: Policy, provider_name: str, payer_phone: 
     try:
         provider = get_provider(provider_name)
     except KeyError as exc:
-        raise ValidationError(str(exc)) from exc
+        raise ValidationError(str(exc), code="provider_unavailable") from exc
     # Un seul paiement en attente par police : on abandonne les précédents.
     policy.payments.filter(status=Payment.Status.PENDING).update(
         status=Payment.Status.FAILED, failure_reason="Remplacé par une nouvelle tentative"
@@ -74,7 +74,7 @@ def _check_ceiling(amount: int):
     if ceiling and amount > ceiling:
         raise ValidationError(
             f"Montant au-dessus du plafond d'une transaction mobile money ({ceiling} MRU) : "
-            "souscrivez en plusieurs commandes."
+            "souscrivez en plusieurs commandes.", code="payment_ceiling", params={"ceiling": ceiling},
         )
 
 
@@ -84,7 +84,7 @@ def initiate_order_payment(member, order: Order, provider_name: str, payer_phone
     order = Order.objects.select_for_update().get(pk=order.pk)
     policies = list(order.policies.select_for_update())
     if not policies or any(p.status != Policy.Status.DRAFT for p in policies):
-        raise ValidationError("Cette commande n'attend pas de paiement.")
+        raise ValidationError("Cette commande n'attend pas de paiement.", code="not_awaiting_payment")
     from apps.policies.services import check_not_backdated
 
     for policy in policies:
@@ -95,7 +95,7 @@ def initiate_order_payment(member, order: Order, provider_name: str, payer_phone
     try:
         provider = get_provider(provider_name)
     except KeyError as exc:
-        raise ValidationError(str(exc)) from exc
+        raise ValidationError(str(exc), code="provider_unavailable") from exc
     order.payments.filter(status=Payment.Status.PENDING).update(
         status=Payment.Status.FAILED, failure_reason="Remplacé par une nouvelle tentative"
     )

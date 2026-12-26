@@ -15,6 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from config.api_errors import error_body
 from apps.accounts import services as accounts
 from apps.accounts.models import OtpCode, User, normalize_phone
 from apps.accounts.storage import detect_document_type
@@ -71,13 +72,13 @@ def signup(*, legal_name: str, nif: str, rc_number: str, address: str, full_name
     accounts.require_demo_phone(phone)  # démo en ligne : avant de créer quoi que ce soit
     nif = normalize_identifier(nif)
     if not (legal_name or "").strip() or not (full_name or "").strip() or not email:
-        raise ValidationError("Raison sociale, nom de l'administrateur et email sont obligatoires.")
+        raise ValidationError("Raison sociale, nom de l'administrateur et email sont obligatoires.", code="signup_fields_required")
 
     existing = User.objects.filter(email=email).first()
     if existing and _abandoned(existing):
         _drop_abandoned_signup(existing)
     elif existing:
-        raise ValidationError("Un compte existe déjà avec cet email.")
+        raise ValidationError("Un compte existe déjà avec cet email.", code="email_taken")
     company = Company.objects.filter(nif=nif).first()
     if company:
         admins = [m.user for m in company.memberships.select_related("user")]
@@ -85,7 +86,7 @@ def signup(*, legal_name: str, nif: str, rc_number: str, address: str, full_name
             for u in admins:
                 _drop_abandoned_signup(u)
         else:
-            raise ValidationError("Une entreprise est déjà inscrite avec ce NIF.")
+            raise ValidationError("Une entreprise est déjà inscrite avec ce NIF.", code="nif_taken")
 
     company = Company(legal_name=legal_name.strip(), nif=nif, rc_number=rc_number, address=(address or "").strip())
     company.full_clean()
@@ -106,14 +107,14 @@ def verify_signup(challenge: str, code: str) -> User:
     try:
         data = signing.loads(challenge or "", salt=SIGNUP_SALT, max_age=settings.OTP_TTL_SECONDS)
     except signing.BadSignature:
-        raise accounts.LoginError("Inscription expirée. Recommencez le formulaire.") from None
+        raise accounts.LoginError("Inscription expirée. Recommencez le formulaire.", "signup_expired") from None
     user = User.objects.filter(pk=data.get("u"), role=User.Role.COMPANY_MEMBER, is_active=False).first()
     if user is None:
-        raise accounts.LoginError("Inscription introuvable ou déjà confirmée.")
+        raise accounts.LoginError("Inscription introuvable ou déjà confirmée.", "signup_not_found")
     try:
         accounts.check_code(user.phone, code, OtpCode.Purpose.SIGNUP)
     except accounts.OtpError as exc:
-        raise accounts.LoginError(str(exc)) from None
+        raise accounts.LoginError(str(exc), exc.code) from None
     user.is_active = True
     user.last_login = timezone.now()
     user.save(update_fields=["is_active", "last_login"])
@@ -127,14 +128,14 @@ def verify_signup(challenge: str, code: str) -> User:
 def add_document(user, kind: str, file) -> CompanyDocument:
     company = _require_admin(user)
     if kind not in CompanyDocument.Kind.values:
-        raise ValidationError("Type de pièce inconnu : NIF ou Registre du Commerce.")
+        raise ValidationError("Type de pièce inconnu : NIF ou Registre du Commerce.", code="document_kind_unknown")
     if file is None:
-        raise ValidationError("Joignez le fichier.")
+        raise ValidationError("Joignez le fichier.", code="file_required")
     if file.size > MAX_UPLOAD_BYTES:
-        raise ValidationError("Fichier trop lourd (8 Mo maximum).")
+        raise ValidationError("Fichier trop lourd (8 Mo maximum).", code="file_too_large")
     ext = detect_document_type(file)  # sur le contenu, pas sur le type annoncé par le navigateur
     if not ext:
-        raise ValidationError("Formats acceptés : JPEG, PNG, PDF.")
+        raise ValidationError("Formats acceptés : JPEG, PNG, PDF.", code="file_type")
     file.name = f"{kind}.{ext}"
     doc = CompanyDocument.objects.create(company=company, kind=kind, file=file, uploaded_by=user)
     if company.status == Company.Status.REJECTED:  # nouvelle pièce après un refus : on revérifie
@@ -158,7 +159,7 @@ def _notify_admins(company: Company, template: str, context: dict):
 @transaction.atomic
 def verify_company(company: Company, staff) -> Company:
     if missing_documents(company):
-        raise ValidationError("Pièces manquantes : NIF et Registre du Commerce sont obligatoires.")
+        raise ValidationError("Pièces manquantes : NIF et Registre du Commerce sont obligatoires.", code="documents_missing")
     company.status, company.rejection_reason = Company.Status.VERIFIED, ""
     company.verified_by, company.verified_at = staff, timezone.now()
     company.save()
@@ -170,7 +171,7 @@ def verify_company(company: Company, staff) -> Company:
 @transaction.atomic
 def reject_company(company: Company, staff, reason: str) -> Company:
     if not (reason or "").strip():
-        raise ValidationError("Le motif du refus est obligatoire.")
+        raise ValidationError("Le motif du refus est obligatoire.", code="reason_required")
     company.status, company.rejection_reason = Company.Status.REJECTED, reason.strip()[:255]
     company.verified_by, company.verified_at = staff, timezone.now()
     company.save()
@@ -187,11 +188,11 @@ def invite_member(admin, *, full_name: str, email: str, phone: str, role: str = 
     company = _require_admin(admin)
     email = (email or "").strip().lower()
     if not email or not (full_name or "").strip():
-        raise ValidationError("Nom et email sont obligatoires.")
+        raise ValidationError("Nom et email sont obligatoires.", code="member_fields_required")
     if role not in Membership.Role.values:
-        raise ValidationError("Rôle inconnu.")
+        raise ValidationError("Rôle inconnu.", code="role_unknown")
     if User.objects.filter(email=email).exists():
-        raise ValidationError("Un compte existe déjà avec cet email.")
+        raise ValidationError("Un compte existe déjà avec cet email.", code="email_taken")
     user = User.objects.create_user(phone, role=User.Role.COMPANY_MEMBER, email=email, full_name=full_name.strip())
     Membership.objects.create(company=company, user=user, role=role, invited_by=admin)
     accounts.send_password_email(user, "invite", actor=admin)
@@ -212,18 +213,18 @@ def add_vehicle(user, reference: str, attributes: dict) -> InsuredAsset:
     company, _ = member_company(user)
     plate = normalize_plate(reference)
     if not 4 <= len(plate) <= 20:
-        raise ValidationError("Immatriculation manquante ou invalide.")
+        raise ValidationError("Immatriculation manquante ou invalide.", code="plate_invalid")
     try:
         power = int(str(attributes.get("fiscal_power", "")).strip())
     except ValueError:
-        raise ValidationError("Puissance fiscale (CV) manquante ou invalide.") from None
+        raise ValidationError("Puissance fiscale (CV) manquante ou invalide.", code="fiscal_power_invalid") from None
     if not 1 <= power <= 60:
-        raise ValidationError("Puissance fiscale entre 1 et 60 CV.")
+        raise ValidationError("Puissance fiscale entre 1 et 60 CV.", code="fiscal_power_range")
     usage = USAGES.get(str(attributes.get("usage", "")).strip().lower())
     if usage is None:
-        raise ValidationError("Usage inconnu : personnel ou commercial.")
+        raise ValidationError("Usage inconnu : personnel ou commercial.", code="invalid_usage")
     if company.assets.filter(kind=InsuredAsset.Kind.VEHICLE, reference__iexact=plate).exists():
-        raise ValidationError(f"{plate} est déjà dans la flotte.")
+        raise ValidationError(f"{plate} est déjà dans la flotte.", code="plate_in_fleet", params={"plate": plate})
     attrs = {"fiscal_power": power, "usage": usage}
     make = str(attributes.get("make", "")).strip()
     if make:
@@ -250,18 +251,19 @@ def import_fleet(user, raw: bytes) -> dict:
         text = raw.decode("latin-1")
     lines = text.splitlines()
     if not lines:
-        raise ValidationError("Fichier vide.")
+        raise ValidationError("Fichier vide.", code="file_empty")
     delimiter = ";" if lines[0].count(";") >= lines[0].count(",") else ","
     reader = csv.reader(lines, delimiter=delimiter)
     header = [HEADERS.get(h.strip().lower()) for h in next(reader)]
     if "reference" not in header or "fiscal_power" not in header or "usage" not in header:
-        raise ValidationError("En-tête attendu : immatriculation ; marque ; cv ; usage.")
+        raise ValidationError("En-tête attendu : immatriculation ; marque ; cv ; usage.", code="csv_header")
     created, errors = [], []
     for number, row in enumerate(reader, start=2):
         if not any(cell.strip() for cell in row):
             continue
         if len(created) + len(errors) >= MAX_IMPORT_ROWS:
-            errors.append({"line": number, "message": f"Au-delà de {MAX_IMPORT_ROWS} lignes : importez en plusieurs fois."})
+            errors.append({"line": number, "message": f"Au-delà de {MAX_IMPORT_ROWS} lignes : importez en plusieurs fois.",
+                           "code": "import_too_many_rows", "params": {"max": MAX_IMPORT_ROWS}})
             break
         values = {key: (row[i] if i < len(row) else "") for i, key in enumerate(header) if key}
         try:
@@ -269,7 +271,9 @@ def import_fleet(user, raw: bytes) -> dict:
                 asset = add_vehicle(user, values.get("reference", ""), values)
             created.append(asset.reference)
         except ValidationError as exc:
-            errors.append({"line": number, "plate": values.get("reference", "").strip(), "message": exc.messages[0]})
+            # Code et variables : l'app traduit chaque ligne refusée (français / arabe).
+            errors.append({"line": number, "plate": values.get("reference", "").strip(), "message": exc.messages[0],
+                           **{k: v for k, v in error_body(exc).items() if k in ("code", "params")}})
     return {"created": created, "errors": errors}
 
 
@@ -282,7 +286,7 @@ def quote_selection(user, asset_ids: list[int], months: int = 12) -> list[dict]:
     ids = {int(i) for i in asset_ids or []}
     assets = list(company.assets.filter(pk__in=ids, kind=InsuredAsset.Kind.VEHICLE))
     if not ids or len(assets) != len(ids):
-        raise ValidationError("Sélectionnez des véhicules de votre flotte.")
+        raise ValidationError("Sélectionnez des véhicules de votre flotte.", code="fleet_selection")
     offers: dict[int, dict] = {}
     for asset in assets:
         for quote in policy_services.build_quotes(user, asset, months=months):
@@ -304,11 +308,11 @@ def create_order(user, quote_ids: list[int], starts_on: date | None = None) -> O
     quotes = list(Quote.objects.select_related("asset", "product").filter(
         pk__in=ids, customer=user, asset__company=company))
     if not ids or len(quotes) != len(ids):
-        raise ValidationError("Devis introuvables : relancez la comparaison.")
+        raise ValidationError("Devis introuvables : relancez la comparaison.", code="quotes_missing")
     if len({q.asset_id for q in quotes}) != len(quotes):
-        raise ValidationError("Un seul devis par véhicule.")
+        raise ValidationError("Un seul devis par véhicule.", code="one_quote_per_vehicle")
     if len({q.duration_months for q in quotes}) != 1:
-        raise ValidationError("Une commande porte sur une seule durée.")
+        raise ValidationError("Une commande porte sur une seule durée.", code="one_duration")
     order = Order.objects.create(company=company, created_by=user)
     for quote in sorted(quotes, key=lambda q: q.asset.reference):
         try:
@@ -316,7 +320,9 @@ def create_order(user, quote_ids: list[int], starts_on: date | None = None) -> O
         except ValidationError as exc:
             if quote.asset.kind == InsuredAsset.Kind.TRIP:
                 raise  # mission : un seul contrat, l'erreur garde son code (traduit par l'app)
-            raise ValidationError(f"{quote.asset.reference} : {exc.messages[0]}") from exc
+            raise ValidationError(f"{quote.asset.reference} : {exc.messages[0]}",
+                                  code=getattr(exc, "code", None) or "invalid",
+                                  params={"plate": quote.asset.reference}) from exc
     record("order.created", order, actor=user, policies=len(quotes), total=order.total)
     return order
 
@@ -333,7 +339,7 @@ def pay_order(user, order: Order, provider: str, payer_phone: str = ""):
     if order.company_id != company.pk:
         raise PermissionDenied("Cette commande n'appartient pas à votre entreprise.")
     if not company.is_verified:
-        raise ValidationError("Le paiement sera possible une fois votre entreprise vérifiée (NIF et RC).")
+        raise ValidationError("Le paiement sera possible une fois votre entreprise vérifiée (NIF et RC).", code="company_unverified_payment")
     return initiate_order_payment(user, order, provider, payer_phone)
 
 
@@ -376,7 +382,7 @@ def attestations_zip(user) -> bytes:
         "policy__customer", "policy__asset", "policy__product__insurer", "policy__company"
     ).filter(policy__company=company, policy__status=Policy.Status.ACTIVE, status=Attestation.Status.VALID)
     if not attestations.exists():
-        raise ValidationError("Aucune attestation valide pour le moment.")
+        raise ValidationError("Aucune attestation valide pour le moment.", code="no_attestation")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for att in attestations:

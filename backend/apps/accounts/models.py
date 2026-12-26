@@ -33,7 +33,7 @@ def normalize_phone(raw: str) -> str:
     elif len(digits) == 8 and digits.isdigit():
         digits = "+222" + digits
     if not PHONE_RE.match(digits):
-        raise ValidationError("Numéro de téléphone mauritanien invalide.")
+        raise ValidationError("Numéro de téléphone mauritanien invalide.", code="invalid_phone")
     return digits
 
 
@@ -138,9 +138,9 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def clean(self):
         if self.role == self.Role.INSURER_AGENT and not self.insurer_id:
-            raise ValidationError("Un agent assureur doit être rattaché à un assureur.")
+            raise ValidationError("Un agent assureur doit être rattaché à un assureur.", code="agent_needs_insurer")
         if self.is_pro and not self.email:
-            raise ValidationError("Un compte professionnel doit avoir un email.")
+            raise ValidationError("Un compte professionnel doit avoir un email.", code="pro_needs_email")
 
     def set_password(self, raw_password):
         super().set_password(raw_password)

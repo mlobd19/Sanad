@@ -34,13 +34,16 @@ STAFF_USE_BACKOFFICE = "Compte de l'équipe Sanad : connectez-vous au back-offic
 
 
 class OtpError(Exception):
-    pass
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code  # traduit par l'app (otp_expired, otp_too_many, otp_wrong, staff_backoffice)
 
 
 class LoginError(Exception):
-    def __init__(self, message: str, code: str = ""):
+    def __init__(self, message: str, code: str, params: dict | None = None):
         super().__init__(message)
-        self.code = code  # traduit par l'app quand il est donné (ex. demo_phone_only)
+        self.code = code  # traduit par l'app (ex. bad_credentials, demo_phone_only)
+        self.params = params or {}
 
 
 class OtpRateLimited(ValidationError):
@@ -109,7 +112,7 @@ def check_code(phone: str, code: str, purpose: str) -> None:
     """Vérifie et consomme le code ; OtpError sinon."""
     # L'erreur est levée APRÈS la transaction : sinon le compteur de tentatives
     # serait annulé avec elle et les essais deviendraient illimités.
-    error = None
+    error = code_name = None
     with transaction.atomic():
         otp = (
             OtpCode.objects.select_for_update()
@@ -117,21 +120,21 @@ def check_code(phone: str, code: str, purpose: str) -> None:
             .first()
         )
         if otp is None:
-            error = "Code expiré ou inexistant. Demandez un nouveau code."
+            error, code_name = "Code expiré ou inexistant. Demandez un nouveau code.", "otp_expired"
         elif otp.attempts >= settings.OTP_MAX_ATTEMPTS:
             otp.used = True
             otp.save(update_fields=["used"])
-            error = "Trop de tentatives. Demandez un nouveau code."
+            error, code_name = "Trop de tentatives. Demandez un nouveau code.", "otp_too_many"
         else:
             otp.attempts += 1
             if not hmac.compare_digest(otp.code_hash, _hash(phone, (code or "").strip())):
                 otp.save(update_fields=["attempts"])
-                error = "Code incorrect."
+                error, code_name = "Code incorrect.", "otp_wrong"
             else:
                 otp.used = True
                 otp.save(update_fields=["attempts", "used"])
     if error:
-        raise OtpError(error)
+        raise OtpError(error, code_name)
 
 
 # --- Particuliers : téléphone + code SMS ----------------------------------------------
@@ -175,7 +178,7 @@ def verify_otp(raw_phone: str, code: str, terms_version: str | None = None) -> t
     # Ni un compte de l'équipe : le SMS seul ne suffit pas, le back-office exige mot de passe + code.
     if user is not None and (user.is_staff or user.role == User.Role.STAFF):
         record("user.login_failed", user, step="sms_only", backoffice=True)
-        raise OtpError(STAFF_USE_BACKOFFICE)
+        raise OtpError(STAFF_USE_BACKOFFICE, "staff_backoffice")
     created = user is None
     if created:
         user = User.objects.create_user(phone, signup_pending=True)
@@ -308,19 +311,19 @@ def pro_login(email: str, password: str) -> tuple[str, str]:
     user = User.objects.filter(email=email, is_active=True, role__in=User.PRO_ROLES).first() if email else None
     if user is None:
         make_password(password)  # même durée de réponse qu'un compte existant
-        raise LoginError(BAD_CREDENTIALS)
+        raise LoginError(BAD_CREDENTIALS, "bad_credentials")
 
     minutes = locked_minutes(user)
     if minutes:
-        raise LoginError(f"Trop de tentatives. Réessayez dans {minutes} minute(s).")
+        raise LoginError(f"Trop de tentatives. Réessayez dans {minutes} minute(s).", "login_locked", {"minutes": minutes})
     if not check_password_with_lockout(user, password):
-        raise LoginError(BAD_CREDENTIALS)
+        raise LoginError(BAD_CREDENTIALS, "bad_credentials")
     try:
         send_code(user.phone, OtpCode.Purpose.PRO)
     except OtpRateLimited as exc:
-        raise LoginError(exc.messages[0]) from None
+        raise LoginError(exc.messages[0], "sms_rate_limited") from None
     except DemoPhoneOnly as exc:
-        raise LoginError(exc.messages[0], code="demo_phone_only") from None
+        raise LoginError(exc.messages[0], "demo_phone_only") from None
     challenge = signing.dumps({"u": user.pk}, salt=PRO_CHALLENGE_SALT)
     return challenge, mask_phone(user.phone)
 
@@ -330,14 +333,15 @@ def pro_verify(challenge: str, code: str) -> User:
     try:
         data = signing.loads(challenge or "", salt=PRO_CHALLENGE_SALT, max_age=settings.OTP_TTL_SECONDS)
     except signing.BadSignature:  # inclut SignatureExpired
-        raise LoginError("Session de connexion expirée. Saisissez à nouveau email et mot de passe.") from None
+        raise LoginError("Session de connexion expirée. Saisissez à nouveau email et mot de passe.",
+                         "login_session_expired") from None
     user = User.objects.filter(pk=data.get("u"), is_active=True, role__in=User.PRO_ROLES).first()
     if user is None:
-        raise LoginError(BAD_CREDENTIALS)
+        raise LoginError(BAD_CREDENTIALS, "bad_credentials")
     try:
         check_code(user.phone, code, OtpCode.Purpose.PRO)
     except OtpError as exc:
-        raise LoginError(str(exc)) from None
+        raise LoginError(str(exc), exc.code) from None
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
     record("user.login", user, actor=user, method="email+password+sms")
@@ -357,12 +361,13 @@ def staff_verify_code(user_id: int, code: str) -> User:
     """2e étape de la connexion au back-office ; LoginError si le code est faux, expiré ou épuisé."""
     user = User.objects.filter(pk=user_id, is_active=True, is_staff=True).first()
     if user is None:
-        raise LoginError("Session de connexion expirée. Saisissez à nouveau téléphone et mot de passe.")
+        raise LoginError("Session de connexion expirée. Saisissez à nouveau téléphone et mot de passe.",
+                         "login_session_expired")
     try:
         check_code(user.phone, code, OtpCode.Purpose.STAFF)
     except OtpError as exc:
         record("user.login_failed", user, step="sms", backoffice=True)
-        raise LoginError(str(exc)) from None
+        raise LoginError(str(exc), exc.code) from None
     record("user.login", user, actor=user, method="password+sms", backoffice=True)
     return user
 
@@ -383,7 +388,7 @@ def password_link(user: User) -> str:
 def send_password_email(user: User, kind: str, actor=None) -> None:
     """kind = "invite" (nouveau compte) ou "reset" (mot de passe oublié)."""
     if not user.email:
-        raise ValidationError("Ce compte n'a pas d'email.")
+        raise ValidationError("Ce compte n'a pas d'email.", code="no_email")
     membership = getattr(user, "membership", None)
     organisation = user.insurer.name if user.insurer_id else (membership.company.legal_name if membership else "")
     context = {
@@ -410,7 +415,7 @@ def reset_password(uidb64: str, token: str, password: str) -> User:
     except (User.DoesNotExist, ValueError, TypeError, OverflowError):
         user = None
     if user is None or not user.is_pro or not default_token_generator.check_token(user, token or ""):
-        raise ValidationError("Ce lien n'est plus valable. Demandez-en un nouveau.")
+        raise ValidationError("Ce lien n'est plus valable. Demandez-en un nouveau.", code="link_expired")
     validate_password(password or "", user)
     user.set_password(password)
     user.failed_logins, user.locked_until = 0, None

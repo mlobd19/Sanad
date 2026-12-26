@@ -1,7 +1,8 @@
 // Client de l'API Django. Le jeton est gardé dans le navigateur de l'utilisateur.
 
 import { cache } from "./cache";
-import { textFor, type Key } from "./i18n";
+import { formatPlate } from "./format";
+import { currentLang, hasText, textFor, type Key } from "./i18n";
 
 const TOKEN_KEY = "sanad.token";
 
@@ -42,24 +43,63 @@ function errorCode(data: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
-/** Refus que l'app traduit elle-même (français et arabe), quel que soit l'écran qui affiche l'erreur. */
+/**
+ * Refus de l'API, toujours traduits par l'app (français et arabe ; audit § 7.1). Chaque refus porte un code
+ * (backend/config/api_errors.py) : texte `err_<code>` de lib/i18n.tsx (ou d'une famille d'écran : travelErr_,
+ * claimErr_, complaintErr_), avec ses variables (`params` : plaque, plafond, minutes…). Ci-dessous, les codes dont
+ * le texte existe déjà sous un autre nom. Test : backend/tests/test_api_error_codes.py.
+ */
 const TRANSLATED_CODES: Partial<Record<string, Key>> = {
   demo_phone_only: "demoPhoneOnly",
   travel_departed: "travelDeparted", // paiement d'un voyage dont le départ est passé (particulier ou entreprise)
   product_not_sellable: "productNotSellable", // compagnie non partenaire ou tarif indicatif, hors démonstration
+  already_verified: "idVerified",
+  missing_nni: "idMissing",
+  nni_locked: "idNniLocked",
+  nni_taken: "nniTaken",
+  not_card: "scanNotCard",
+  unreadable: "scanUnreadable",
+  failed: "scanUnreadable",
+  selfie_invalid: "selfieInvalid",
+  selfie_too_large: "selfieInvalid",
+  selfie_done: "selfieSent",
 };
 
-function firstMessage(data: unknown): string {
-  if (!data || typeof data !== "object") return "";
-  const record = data as Record<string, unknown>;
-  const translated = TRANSLATED_CODES[errorCode(data)];
-  if (translated) return textFor(translated);
-  if (typeof record.detail === "string") return record.detail;
-  for (const value of Object.values(record)) {
-    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
-    if (typeof value === "string") return value;
+type Params = Record<string, unknown>;
+
+/** Variables du texte traduit : nombres avec les chiffres de la langue, plaque en groupes, isolées de gauche à
+ *  droite dans un texte arabe. */
+function formatParams(params: Params | undefined): Record<string, string> {
+  const lang = currentLang();
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(params ?? {})) {
+    let text = typeof value === "number" ? new Intl.NumberFormat(lang === "ar" ? "ar-MR" : "fr-FR").format(value) : String(value ?? "");
+    if (name === "plate") text = formatPlate(text);
+    out[name] = lang === "ar" && name === "plate" ? `\u2066${text}\u2069` : text;
   }
-  return "";
+  return out;
+}
+
+/** Texte d'un refus : traduction du code ; sinon le texte du serveur en français, et en arabe un message
+ *  générique (jamais de français pour un arabophone). */
+export function errorText(code: string, params?: Params, serverText = ""): string {
+  const key = TRANSLATED_CODES[code]
+    ?? (code ? [`err_${code}`, `travelErr_${code}`, `claimErr_${code}`, `complaintErr_${code}`].find(hasText) : undefined);
+  if (key) return textFor(key as Key, formatParams(params));
+  return currentLang() === "ar" || !serverText ? textFor("err_generic") : serverText;
+}
+
+function firstMessage(data: unknown): string {
+  if (!data || typeof data !== "object") return errorText("");
+  const record = data as Record<string, unknown>;
+  let serverText = typeof record.detail === "string" ? record.detail : "";
+  for (const value of Object.values(record)) {
+    if (serverText) break;
+    if (Array.isArray(value) && typeof value[0] === "string") serverText = value[0];
+    else if (typeof value === "string") serverText = value;
+  }
+  const params = record.params && typeof record.params === "object" ? (record.params as Params) : undefined;
+  return errorText(errorCode(data), params, serverText);
 }
 
 export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -113,7 +153,7 @@ export function isPinGate(status: number, code: string): boolean {
 export async function apiBlobUrl(path: string): Promise<string> {
   const token = getToken();
   const response = await fetch(`/api/${path}`, { headers: token ? { Authorization: `Token ${token}` } : {} });
-  if (!response.ok) throw new ApiError(response.status, `Erreur ${response.status}`);
+  if (!response.ok) throw new ApiError(response.status, errorText(""));
   return URL.createObjectURL(await response.blob());
 }
 
@@ -395,4 +435,8 @@ export type FleetClaim = Claim & { policy_id: number; plate: string; insurer: st
 /** Champs lus sur une carte grise ; vides (ou null) quand illisibles. */
 export type RegistrationScan = { reference: string; make: string; fiscal_power: number | null };
 
-export type FleetImport = { created: string[]; errors: { line: number; plate?: string; message: string }[] };
+export type FleetImport = {
+  created: string[];
+  // Ligne refusée : code et variables traduits par errorText, message français du serveur en secours.
+  errors: { line: number; plate?: string; message: string; code?: string; params?: Record<string, unknown> }[];
+};

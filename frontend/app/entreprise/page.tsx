@@ -28,6 +28,7 @@ import {
   ApiError,
   apiUpload,
   downloadFile,
+  errorText,
   type CompanyMe,
   type CompanyMember,
   type CompanyOrder,
@@ -480,7 +481,7 @@ function ImportCard({ onImported }: { onImported: () => void }) {
             <ul className="import-errors">
               {result.errors.map((e) => (
                 <li key={e.line}><strong>{t("lineN", { line: num(e.line, lang) })}</strong>
-                  {e.plate && <> · <bdi dir="ltr">{formatPlate(e.plate)}</bdi></>} : {e.message}</li>
+                  {e.plate && <> · <bdi dir="ltr">{formatPlate(e.plate)}</bdi></>} : {errorText(e.code ?? "", e.params, e.message)}</li>
               ))}
             </ul>
           )}

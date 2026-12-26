@@ -4,6 +4,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.api_errors import error_response
 from apps.policies.api import IsCustomer
 
 from . import services
@@ -43,5 +44,5 @@ class ComplaintListView(APIView):
                 request.user, category=request.data.get("category", ""), summary=request.data.get("summary", ""),
                 policy_id=request.data.get("policy"))
         except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+            return error_response(exc)
         return Response(ComplaintSerializer(complaint).data, status=status.HTTP_201_CREATED)

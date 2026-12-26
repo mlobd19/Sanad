@@ -93,7 +93,7 @@ def issue_statements(cutoff: date, actor=None) -> tuple[list[Statement], list]:
     élevés que les nouveaux contrats) n'a pas de relevé : ses lignes passent sur le suivant.
     Renvoie (relevés émis, compagnies reportées)."""
     if cutoff >= timezone.localdate():
-        raise ValidationError("La date d'arrêt doit être passée (au plus tard hier).")
+        raise ValidationError("La date d'arrêt doit être passée (au plus tard hier).", code="cutoff_not_past")
     lines = unsettled(until=cutoff).select_for_update()
     by_insurer = defaultdict(list)
     for line in lines.select_related("insurer").order_by("insurer_id", "booked_on", "pk"):
@@ -126,13 +126,13 @@ def record_remittance(statement: Statement, *, amount: int, paid_on: date, refer
     statement = Statement.objects.select_for_update().get(pk=statement.pk)
     reference = (reference or "").strip()
     if not reference:
-        raise ValidationError("La référence du virement est obligatoire.")
+        raise ValidationError("La référence du virement est obligatoire.", code="transfer_reference_required")
     if amount is None or amount <= 0:
-        raise ValidationError("Le montant doit être positif.")
+        raise ValidationError("Le montant doit être positif.", code="amount_not_positive")
     if amount > statement.remaining:
-        raise ValidationError(f"Le montant dépasse le solde du relevé ({statement.remaining} MRU).")
+        raise ValidationError(f"Le montant dépasse le solde du relevé ({statement.remaining} MRU).", code="amount_above_balance", params={"remaining": statement.remaining})
     if paid_on > timezone.localdate():
-        raise ValidationError("La date du virement ne peut pas être dans le futur.")
+        raise ValidationError("La date du virement ne peut pas être dans le futur.", code="transfer_in_future")
     remittance = Remittance.objects.create(statement=statement, amount=amount, paid_on=paid_on, reference=reference,
                                            note=(note or "").strip()[:255], recorded_by=actor)
     statement.remitted += amount

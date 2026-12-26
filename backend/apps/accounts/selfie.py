@@ -75,7 +75,7 @@ def reference_photo(selfie: IdentitySelfie, staff) -> bytes:
 def _pending(selfie: IdentitySelfie) -> IdentitySelfie:
     selfie = IdentitySelfie.objects.select_for_update().select_related("user").get(pk=selfie.pk)
     if selfie.status != IdentitySelfie.Status.PENDING:
-        raise ValidationError("Ce selfie a déjà été contrôlé.")
+        raise ValidationError("Ce selfie a déjà été contrôlé.", code="selfie_already_reviewed")
     return selfie
 
 
@@ -97,7 +97,7 @@ def approve(selfie: IdentitySelfie, staff) -> IdentitySelfie:
 def ask_retake(selfie: IdentitySelfie, staff, reason: str) -> IdentitySelfie:
     """Photo inexploitable : le client en prend une autre (paiement bloqué d'ici là)."""
     if not (reason or "").strip():
-        raise ValidationError("Le motif est obligatoire.")
+        raise ValidationError("Le motif est obligatoire.", code="reason_required")
     selfie = _pending(selfie)
     _decide(selfie, staff, IdentitySelfie.Status.RETAKE, reason.strip())
     record("kyc.selfie_retake", selfie.user, actor=staff, selfie=selfie.pk, reason=selfie.reason)
@@ -112,7 +112,7 @@ def reject(selfie: IdentitySelfie, staff, reason: str) -> IdentitySelfie:
     from apps.policies.services import cancel_for_identity_fraud
 
     if not (reason or "").strip():
-        raise ValidationError("Le motif est obligatoire.")
+        raise ValidationError("Le motif est obligatoire.", code="reason_required")
     selfie = _pending(selfie)
     _decide(selfie, staff, IdentitySelfie.Status.REJECTED, reason.strip())
     user = User.objects.select_for_update().get(pk=selfie.user_id)

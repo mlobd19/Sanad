@@ -151,6 +151,14 @@ compile_translations` ; sinon le test des traductions échoue.
   (`app/globals.css`, pas de Tailwind). Mobile d'abord, max 480 px.
   - Textes : **toujours** dans `lib/i18n.tsx`, en **français ET arabe**
     (l'arabe s'affiche en RTL). Jamais de texte en dur dans les écrans.
+  - **Refus de l'API** (audit § 7.1) : **tout refus porte un code** (`ValidationError(..., code=…)`, variables
+    éventuelles dans `params=`, `LoginError(message, code)`, `OtpError(message, code)`, `{"detail", "code"}` dans une
+    vue) ; conversion unique `config/api_errors.py` (`error_response`, et `EXCEPTION_HANDLER` qui ajoute le code des
+    erreurs de DRF : champ manquant, `throttled` avec `params.minutes`, accès refusé…). L'app affiche `errorText` de
+    `lib/api.ts` : clé `err_<code>` de `lib/i18n.tsx` (ou `TRANSLATED_CODES`, ou une famille travelErr_ / claimErr_ /
+    complaintErr_), variables mises en forme (chiffres, plaque) ; **en arabe, jamais le texte français du serveur**
+    (`err_generic` faute de traduction). `tests/test_api_error_codes.py` refuse tout refus sans code et tout code sans
+    texte en français et en arabe (back-office, `admin.py`, `forms.py` et `logos.py` exceptés).
   - API : `lib/api.ts` ; `/api`, `/v` et `/media` sont relayés vers Django
     (`next.config.ts`).
   - **Porte d'entrée unique** : `lib/spaces.ts` (`homeFor(rôle)` : customer →

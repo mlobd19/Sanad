@@ -54,9 +54,10 @@ class Company(models.Model):
         self.nif = normalize_identifier(self.nif)
         self.rc_number = " ".join((self.rc_number or "").upper().split())  # mise en forme d'origine conservée
         if not NIF_RE.match(self.nif):
-            raise ValidationError({"nif": "NIF invalide : 5 à 20 lettres ou chiffres."})
+            raise ValidationError({"nif": ValidationError("NIF invalide : 5 à 20 lettres ou chiffres.", code="invalid_nif")})
         if not RC_RE.match(self.rc_number):
-            raise ValidationError({"rc_number": "N° de Registre du Commerce invalide (lettres, chiffres, / . -)."})
+            raise ValidationError({"rc_number": ValidationError(
+                "N° de Registre du Commerce invalide (lettres, chiffres, / . -).", code="invalid_rc")})
 
     @property
     def is_verified(self) -> bool:

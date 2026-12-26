@@ -166,7 +166,7 @@ class FleetImportView(APIView):
     def post(self, request):
         file = request.FILES.get("file")
         if file is None or file.size > services.MAX_UPLOAD_BYTES:
-            raise DjangoValidationError("Joignez un fichier CSV de 8 Mo au plus.")
+            raise DjangoValidationError("Joignez un fichier CSV de 8 Mo au plus.", code="csv_required")
         return Response(services.import_fleet(request.user, file.read()))
 
 

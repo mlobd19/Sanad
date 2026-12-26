@@ -23,9 +23,9 @@ def prepare(complaint: Complaint) -> Complaint:
         complaint.customer = complaint.customer or policy.customer
         complaint.company = complaint.company or policy.company
     if complaint.party == Complaint.Party.INSURER and not complaint.insurer_id:
-        raise ValidationError("Réclamation sur les garanties ou un sinistre : indiquez la police ou la compagnie.")
+        raise ValidationError("Réclamation sur les garanties ou un sinistre : indiquez la police ou la compagnie.", code="complaint_policy_or_insurer")
     if complaint.received_on and complaint.received_on > timezone.localdate():
-        raise ValidationError("La date de réception ne peut pas être dans le futur.")
+        raise ValidationError("La date de réception ne peut pas être dans le futur.", code="received_in_future")
     return complaint
 
 
@@ -47,9 +47,9 @@ def answer(complaint: Complaint, actor, text: str) -> Complaint:
     complaint = Complaint.objects.select_for_update().get(pk=complaint.pk)
     text = (text or "").strip()
     if not text:
-        raise ValidationError("La réponse est obligatoire.")
+        raise ValidationError("La réponse est obligatoire.", code="answer_required")
     if complaint.status == Complaint.Status.ANSWERED:
-        raise ValidationError("Cette réclamation a déjà une réponse.")
+        raise ValidationError("Cette réclamation a déjà une réponse.", code="already_answered")
     complaint.status, complaint.answer, complaint.answered_on = Complaint.Status.ANSWERED, text, timezone.localdate()
     complaint.save(update_fields=["status", "answer", "answered_on"])
     record("complaint.answered", complaint, actor=actor, in_time=complaint.answered_in_time)

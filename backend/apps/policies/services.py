@@ -44,7 +44,7 @@ def parse_duration(value) -> int:
     except (TypeError, ValueError):
         months = None
     if months not in DURATIONS:
-        raise ValidationError("Durée possible : 3, 6 ou 12 mois.")
+        raise ValidationError("Durée possible : 3, 6 ou 12 mois.", code="invalid_duration")
     return months
 
 
@@ -59,11 +59,11 @@ def build_quotes(customer, asset: InsuredAsset, branch=Product.Branch.AUTO, mont
 
     Voyage : travel.build_travel_quotes."""
     if asset.kind != InsuredAsset.Kind.VEHICLE:
-        raise ValidationError("Devis auto : choisissez un véhicule.")
+        raise ValidationError("Devis auto : choisissez un véhicule.", code="vehicle_required")
     months = parse_duration(months)
     missing = REQUIRED_VEHICLE_ATTRIBUTES - set(asset.attributes)
     if asset.kind == InsuredAsset.Kind.VEHICLE and missing:
-        raise ValidationError(f"Attributs manquants : {', '.join(sorted(missing))}.")
+        raise ValidationError(f"Attributs manquants : {', '.join(sorted(missing))}.", code="vehicle_attributes_missing")
     if asset.kind == InsuredAsset.Kind.VEHICLE:
         check_vehicle_usage(asset.attributes.get("usage"))
     products = sellable(Product.objects.filter(branch=branch, is_active=True, insurer__is_active=True)).prefetch_related(
@@ -145,9 +145,9 @@ def create_policy(customer, quote: Quote, starts_on: date | None = None, renewal
     if quote.customer_id != customer.pk:
         raise PermissionDenied("Ce devis n'appartient pas à ce client.")
     if quote.expires_at <= timezone.now():
-        raise ValidationError("Ce devis a expiré. Relancez une comparaison.")
+        raise ValidationError("Ce devis a expiré. Relancez une comparaison.", code="quote_expired")
     if hasattr(quote, "policy"):
-        raise ValidationError("Ce devis a déjà été utilisé.")
+        raise ValidationError("Ce devis a déjà été utilisé.", code="quote_used")
     today = timezone.localdate()
     if quote.asset.kind == InsuredAsset.Kind.TRIP:
         # Voyage : couvert du départ au retour ; voyageurs et dates revérifiés.
@@ -161,10 +161,10 @@ def create_policy(customer, quote: Quote, starts_on: date | None = None, renewal
     else:
         starts_on = starts_on or today
         if starts_on < today or starts_on > today + timedelta(days=60):
-            raise ValidationError("La date d'effet doit être comprise entre aujourd'hui et J+60.")
+            raise ValidationError("La date d'effet doit être comprise entre aujourd'hui et J+60.", code="invalid_start_date")
         ends_on = Policy.compute_end(starts_on, quote.duration_months)
         if _has_overlapping_cover(quote.asset, starts_on, ends_on):
-            raise ValidationError("Ce véhicule est déjà couvert sur cette période.")
+            raise ValidationError("Ce véhicule est déjà couvert sur cette période.", code="vehicle_already_covered")
     policy = Policy.objects.create(
         quote=quote,
         customer=customer,
@@ -299,7 +299,7 @@ def validate_policy(policy: Policy, agent, insurer_reference: str = "") -> Polic
     policy = Policy.objects.select_for_update().get(pk=policy.pk)
     _check_agent(agent, policy)
     if policy.status != Policy.Status.PAID:
-        raise ValidationError("Seule une police payée peut être validée.")
+        raise ValidationError("Seule une police payée peut être validée.", code="not_paid")
     return _activate(policy, agent, insurer_reference)
 
 
@@ -308,9 +308,9 @@ def refuse_policy(policy: Policy, agent, reason: str) -> Policy:
     policy = Policy.objects.select_for_update().get(pk=policy.pk)
     _check_agent(agent, policy)
     if policy.status != Policy.Status.PAID:
-        raise ValidationError("Seule une police payée peut être refusée.")
+        raise ValidationError("Seule une police payée peut être refusée.", code="not_paid")
     if not reason.strip():
-        raise ValidationError("Le motif du refus est obligatoire.")
+        raise ValidationError("Le motif du refus est obligatoire.", code="reason_required")
     return _refuse(policy, actor=agent, reason=reason.strip())
 
 
@@ -346,7 +346,7 @@ def cancel_policy(policy: Policy, actor, reason: str) -> Policy:
     if not (actor.is_superuser or actor.role == actor.Role.STAFF):
         _check_agent(actor, policy)
     if policy.status != Policy.Status.ACTIVE:
-        raise ValidationError("Seule une police active peut être résiliée.")
+        raise ValidationError("Seule une police active peut être résiliée.", code="not_active")
     policy.status = Policy.Status.CANCELLED
     policy.save(update_fields=["status", "updated_at"])
     revoke_attestations(policy, reason=reason, actor=actor)
@@ -402,7 +402,7 @@ def parse_statuses(raw: str | None) -> list[str]:
     statuses = [s.strip() for s in (raw or "").split(",") if s.strip()]
     unknown = set(statuses) - set(Policy.Status.values)
     if unknown:
-        raise ValidationError(f"Statut inconnu : {', '.join(sorted(unknown))}.")
+        raise ValidationError(f"Statut inconnu : {', '.join(sorted(unknown))}.", code="unknown_status")
     return statuses
 
 
@@ -411,7 +411,7 @@ def parse_branch(raw: str | None) -> str | None:
     if not raw:
         return None
     if raw not in (Product.Branch.AUTO, Product.Branch.TRAVEL):
-        raise ValidationError(f"Produit inconnu : {raw}.")
+        raise ValidationError(f"Produit inconnu : {raw}.", code="unknown_branch")
     return raw
 
 
@@ -521,7 +521,7 @@ def parse_claim_statuses(raw: str | None) -> list[str]:
     statuses = [s.strip() for s in (raw or "").split(",") if s.strip()]
     unknown = set(statuses) - set(Claim.Status.values)
     if unknown:
-        raise ValidationError(f"Statut inconnu : {', '.join(sorted(unknown))}.")
+        raise ValidationError(f"Statut inconnu : {', '.join(sorted(unknown))}.", code="unknown_status")
     return statuses
 
 
@@ -545,7 +545,7 @@ def take_claim(claim: Claim, actor) -> Claim:
     claim = Claim.objects.select_for_update().select_related("policy__product__insurer", "policy__customer").get(pk=claim.pk)
     _check_agent(actor, claim.policy)
     if claim.status != Claim.Status.SUBMITTED:
-        raise ValidationError("Ce sinistre est déjà pris en charge ou clos.")
+        raise ValidationError("Ce sinistre est déjà pris en charge ou clos.", code="claim_already_taken")
     claim.status, claim.handled_by = Claim.Status.IN_REVIEW, actor
     claim.save(update_fields=["status", "handled_by", "updated_at"])
     record("claim.taken", claim, actor=actor)
@@ -559,10 +559,10 @@ def close_claim(claim: Claim, actor, note: str) -> Claim:
     claim = Claim.objects.select_for_update().select_related("policy__product__insurer", "policy__customer").get(pk=claim.pk)
     _check_agent(actor, claim.policy)
     if claim.status == Claim.Status.CLOSED:
-        raise ValidationError("Ce sinistre est déjà clos.")
+        raise ValidationError("Ce sinistre est déjà clos.", code="claim_closed")
     note = " ".join(note.split())
     if not note:
-        raise ValidationError("La note de clôture est obligatoire : elle est envoyée au client.")
+        raise ValidationError("La note de clôture est obligatoire : elle est envoyée au client.", code="closing_note_required")
     claim.status, claim.handled_by, claim.closing_note = Claim.Status.CLOSED, actor, note[:500]
     claim.save(update_fields=["status", "handled_by", "closing_note", "updated_at"])
     record("claim.closed", claim, actor=actor, note=claim.closing_note)

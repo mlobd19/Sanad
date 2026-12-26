@@ -9,6 +9,8 @@ from apps.audit.models import record
 
 from . import pin, selfie, services, terms
 from .models import IdentityCheck, User
+from config.api_errors import error_response
+
 from .services import LoginError, OtpError, OtpRateLimited, request_otp, verify_otp
 from .tokens import PinRequired, issue_token, revoke_others
 
@@ -47,16 +49,17 @@ class CustomerOnly:
     def check_permissions(self, request):
         super().check_permissions(request)
         if request.user.is_pro:
-            self.permission_denied(request, message="Réservé aux comptes particuliers.")
+            self.permission_denied(request, message="Réservé aux comptes particuliers.", code="customer_only")
 
 
 def login_error(exc: LoginError) -> Response:
-    """Refus de connexion : message, et son code quand l'app le traduit (ex. demo_phone_only)."""
-    return Response({"detail": str(exc), **({"code": exc.code} if exc.code else {})}, status=400)
+    """Refus de connexion : message et code, traduit par l'app (ex. bad_credentials, demo_phone_only)."""
+    return Response({"detail": str(exc), "code": exc.code, **({"params": exc.params} if exc.params else {})},
+                    status=400)
 
 
 def error(exc: DjangoValidationError, status: int = 400) -> Response:
-    return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=status)
+    return error_response(exc, status)
 
 
 class PhoneView(APIView):
@@ -103,7 +106,7 @@ class OtpVerifyView(APIView):
         except DjangoValidationError as exc:
             return error(exc)
         except OtpError as exc:
-            return Response({"detail": str(exc)}, status=400)
+            return Response({"detail": str(exc), "code": exc.code}, status=400)
         # Le jeton n'ouvre rien sans le code PIN : à choisir (« setup », compte sans code) ou à saisir
         # (« verify », compte qui en a déjà un ; « Code oublié ? » permet alors d'en choisir un nouveau).
         # « signup_step » : inscription en cours (« identity » puis « pin »), reprise là où elle s'était arrêtée.
@@ -165,7 +168,7 @@ class PasswordResetView(APIView):
                 request.data.get("uid", ""), request.data.get("token", ""), request.data.get("password", "")
             )
         except DjangoValidationError as exc:
-            return Response({"detail": " ".join(exc.messages)}, status=400)
+            return error_response(exc)
         return Response({"detail": "Mot de passe enregistré. Vous pouvez vous connecter."})
 
 
@@ -186,7 +189,7 @@ class MeView(APIView):
         try:
             user = services.update_profile(request.user, serializer.validated_data)
         except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+            return error_response(exc)
         return Response(UserSerializer(user).data)
 
 
@@ -211,7 +214,7 @@ class IdentityCheckView(CustomerOnly, APIView):
         try:
             outcome = services.verify_identity(request.user)
         except DjangoValidationError as exc:
-            return Response({"detail": exc.messages[0], "code": exc.error_list[0].code or "invalid"}, status=400)
+            return error_response(exc)
         if outcome == IdentityCheck.Outcome.UNAVAILABLE:
             return Response({"detail": "Service indisponible, réessayez dans quelques minutes.",
                              "code": "unavailable"}, status=503)

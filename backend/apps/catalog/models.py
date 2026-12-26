@@ -129,7 +129,8 @@ class Product(models.Model):
 
     def clean(self):
         if self.branch == self.Branch.TRAVEL and not self.meets_travel_minimum():
-            raise ValidationError({"limits": _("Frais médicaux : 30 000 € au moins (visa Schengen).")})
+            raise ValidationError({"limits": ValidationError(_("Frais médicaux : 30 000 € au moins (visa Schengen)."),
+                                                             code="medical_limit")})
 
     def meets_travel_minimum(self) -> bool:
         """Offre voyage : plafond des frais médicaux d'au moins 30 000 € (null = frais réels, sans plafond)."""
@@ -142,7 +143,7 @@ class Product(models.Model):
     def travel_premiums(self, days: int, ages: list[int]) -> list[int]:
         """Voyage : prime de chaque voyageur (MRU) = base × facteur de durée (trip_days) × facteur d'âge (age)."""
         if not 1 <= days <= TRAVEL_MAX_DAYS:
-            raise ValidationError(f"Durée de voyage non proposée : {days} jours.")
+            raise ValidationError(f"Durée de voyage non proposée : {days} jours.", code="invalid_duration")
         factors = list(self.factors.all())
         premiums = []
         for age in ages:
@@ -156,7 +157,7 @@ class Product(models.Model):
     def price(self, attributes: dict, months: int = DEFAULT_DURATION) -> int:
         """Prime en MRU : base annuelle × multiplicateurs des facteurs applicables × barème de durée."""
         if months not in SHORT_TERM_RATES:
-            raise ValidationError(f"Durée non proposée : {months} mois.")
+            raise ValidationError(f"Durée non proposée : {months} mois.", code="invalid_duration")
         premium = Decimal(self.base_premium) * SHORT_TERM_RATES[months]
         for factor in self.factors.all():
             if factor.applies_to(attributes):
@@ -180,7 +181,7 @@ class TariffFactor(models.Model):
 
     def clean(self):
         if not self.equals and self.min_value is None and self.max_value is None:
-            raise ValidationError("Renseigner une valeur exacte ou une plage.")
+            raise ValidationError("Renseigner une valeur exacte ou une plage.", code="factor_value_required")
 
     def applies_to(self, attributes: dict) -> bool:
         if self.attribute not in attributes:
